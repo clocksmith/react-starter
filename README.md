@@ -1,8 +1,7 @@
 # React starter
 
 Reusable packages named **core** and **ui**, with a task example that consumes their public
-entries. It is the React sibling of the Flutter starter and keeps the same ownership rules, with
-React's built-in hooks in place of a state library.
+entries. State and lifecycle rely on React's built-in hooks rather than an external state library.
 
 The project targets Node **22**, React **19** and TypeScript in strict mode. `.nvmrc` records the
 Node pin; `package-lock.json` records dependency resolution.
@@ -14,10 +13,13 @@ Node pin; `package-lock.json` records dependency resolution.
 | `example`       | App bootstrap, context composition, task models, repository reconciliation, synthetic backend, navigation, local drafts |
 | `tool`          | Formatting, type checks, boundary checks, tests, independent consumer verification                                      |
 
-Neither package depends on a state library, and `core` does not depend on React. The example
-injects its services through one context at the root and reads external state with
-`useSyncExternalStore`. Task caches, optimistic completion, idempotency and conflict rules belong
-to the example feature.
+Neither package depends on a state or query library, and `core` does not depend on React. The
+example uses `useContext` for dependency injection, `useEffect` for resource lifecycle and cleanup
+(not screen-level data fetching), `useState` for ephemeral UI state, and `useSyncExternalStore` to
+read external session and repository snapshots. Task caches, optimistic completion, idempotency
+and conflict rules live in plain TypeScript infrastructure rather than a query cache such as
+`useQuery`, so they stay framework-free and isolated per session; apps that adopt a query library
+should mount its client inside `SessionGate`.
 
 ## Run and verify
 
