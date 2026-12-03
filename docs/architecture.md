@@ -70,7 +70,7 @@ in a minimal tree and asserts that exactly that rule fires.
 synchronously, runs its cleanups in reverse order, and publishes only the latest request. A
 failed cleanup leaves the app in a failed state with no account exposed, and the switch can be
 retried. A `SessionKey` identifies one activation: signing in to the same account again is a new
-session.
+session. Keys compare by object identity and expose a string `id` for React keys.
 
 **After every await.** Work that crosses an `await` checks the session before it publishes or
 mutates. A response that arrives after an account switch is dropped; a write in flight rejects
@@ -91,10 +91,11 @@ Components read them with `useSyncExternalStore`. A snapshot is the same object 
 it describes changes; returning a fresh object each time would re-render without end.
 
 **Writes.** A completion is optimistic and carries an operation id and the server's precondition
-token. A second tap while one is in flight shares its outcome and sends nothing. A rejected
-write rolls back. An uncertain outcome (the response was lost) keeps the operation, makes the
-form read-only, and offers a retry of the same operation, which the server treats as idempotent.
-A list fetched before a write cannot regress the result of that write.
+token. A second tap while one is in flight shares its outcome and sends nothing. `complete` always
+returns a rejected promise on failure rather than throwing synchronously, so callers handle one error
+path. A rejected write rolls back. An uncertain outcome (the response was lost) keeps the
+operation, makes the form read-only, and offers a retry of the same operation, which the server
+treats as idempotent. A list fetched before a write cannot regress the result of that write.
 
 **Diagnostics.** Events carry an operation, an outcome, a failure category and a duration,
 nothing else. The serializer copies only those fields, so free text cannot be smuggled in. A
@@ -105,21 +106,33 @@ failing sink never interrupts a user operation.
 Controls are native buttons and form fields with visible focus. Sizes are in `rem`, so the
 interface follows the user's text size. Loading uses a labelled progress element. Errors and
 notices appear in live regions that are present before any message, so they are announced
-without moving focus. Decorative marks are hidden from assistive technology. The component
-tests assert roles, names and keyboard operation; they do not replace testing with a real
-screen reader.
+without moving focus. Decorative marks are hidden from assistive technology. The component tests assert roles, names and keyboard operation; they do not replace testing with a
+real screen reader.
 
-## Differences from the Flutter starter
+## React hooks and query caches
 
-| Flutter                                          | React                                                                          |
-| ------------------------------------------------ | ------------------------------------------------------------------------------ |
-| Riverpod providers and `ProviderScope` overrides | One services context; tests pass their own services                            |
-| `Stream` from the coordinator and repository     | `subscribe`/`watch` plus a stable snapshot, read with `useSyncExternalStore`   |
-| `KeyedSubtree(key: ValueKey(session.key))`       | `<Fragment key={session.key.id}>`                                              |
-| `SessionKey` value equality                      | Object identity, with a string `id` for React keys                             |
-| Synchronous throw from `complete`                | Always a rejected promise, so callers have one error path                      |
-| `Navigator` inside the gate                      | Route state inside the gate; add a URL router there when needed                |
-| Material widgets and `ThemeExtension`            | React components and CSS variables                                             |
-| `dart format`, `flutter analyze`                 | Prettier, `tsc` in strict mode                                                 |
-| `check_boundaries.dart`                          | `check_boundaries.mjs`, with markup and platform rules added                   |
-| Device integration test                          | Not included; the journey runs in jsdom. A real-browser run is a separate step |
+The starter uses only React's built-in hooks, with a narrow role for each:
+
+- **`useContext` (dependency injection only):** supplies `ServicesContext`,
+  `TaskRepositoryContext` and `NoticeContext`, never reactive domain state.
+- **`useEffect` (StrictMode-safe lifecycle and cleanup):** creates and disposes
+  `SessionCoordinator`, `SessionTaskRepository` and notice timers. Screens never fetch data inside
+  `useEffect`.
+- **`useState` (ephemeral UI state and effect-owned instances):** holds in-session routes, unsent
+  drafts, notice text and references to objects created in `useEffect`.
+- **`useSyncExternalStore` (all server and session state):** subscribes to coordinator and
+  repository snapshots, guarded by `session.key` so stale session data is never returned.
+
+The starter does not bundle a query library such as TanStack Query (`useQuery`):
+
+- Keeping `packages/core` and feature `infrastructure` plain TypeScript avoids any dependency on a
+  state or query library and lets reconciliation run directly in Node without React or a
+  `QueryClient`.
+- Optimistic writes, operation IDs, precondition tokens, uncertain-outcome retry locking,
+  stale-list protection and post-`await` `session.requireActive()` checks live together in
+  `SessionTaskRepository` rather than inside UI mutation callbacks.
+- Account switches revoke the `SessionHandle`, tear down `SessionScope` and unmount the subtree
+  below `SessionGate`, eliminating global cache leakage between accounts.
+- Consuming apps that add a query library for read-heavy endpoints should create a fresh
+  `QueryClient` inside `SessionGate` (so switching accounts discards the cache) while keeping
+  session-checked write and idempotency invariants in `infrastructure`.

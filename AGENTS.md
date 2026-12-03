@@ -4,8 +4,8 @@ When working inside Deco, follow [the workspace operating rules](../AGENTS.md).
 This file adds repository-specific guidance; standalone checkouts use it directly.
 
 Build reusable packages `@react-starter/core` and `@react-starter/ui`, plus a runnable example
-that consumes only their public entries. This is the React sibling of `flutter_starter`; keep
-the two aligned in ownership and lifecycle rules, not in syntax.
+that consumes only their public entries. Keep ownership and lifecycle boundaries strict and
+idiomatic to React.
 
 ## Architecture
 
@@ -16,8 +16,11 @@ the two aligned in ownership and lifecycle rules, not in syntax.
   the brand, navigation and feature behaviour.
 - The example owns task models, repository reconciliation, transport adapters, context
   composition, the session gate and navigation.
-- State uses React's built-in hooks only: context for injection, `useSyncExternalStore` for
-  external state, effects for lifecycle. Do not add a state library.
+- State uses React's built-in hooks only: `useContext` for injection, `useEffect` for resource
+  lifecycle and cleanup (never screen-level fetching), `useState` for ephemeral UI state, and
+  `useSyncExternalStore` for external snapshots. Do not add a state or query library (such as
+  `useQuery`) to the starter; consuming apps that add one should scope its client inside
+  `SessionGate`.
 - One services context at the root; session keys isolate accounts, late work, effects and local
   drafts.
 - Never put credentials or user payloads in diagnostics; use synthetic data in the example.
