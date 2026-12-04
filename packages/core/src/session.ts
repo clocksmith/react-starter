@@ -246,11 +246,14 @@ export class SessionCoordinator {
 
   async #finishDisposal(): Promise<void> {
     await this.#tail;
-    if (this.#current) await controls.get(this.#current)?.close();
-    this.#current = null;
-    this.#listeners.clear();
-    const done = [...this.#doneCallbacks];
-    this.#doneCallbacks.clear();
-    for (const callback of done) callback();
+    try {
+      if (this.#current) await controls.get(this.#current)?.close();
+      this.#current = null;
+    } finally {
+      this.#listeners.clear();
+      const done = [...this.#doneCallbacks];
+      this.#doneCallbacks.clear();
+      for (const callback of done) callback();
+    }
   }
 }

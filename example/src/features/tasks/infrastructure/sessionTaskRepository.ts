@@ -151,10 +151,15 @@ export class SessionTaskRepository implements TaskRepository {
     if (!current || task.revision > current.revision) this.#confirmed.set(task.id, task);
     const latest = this.#confirmed.get(task.id);
     // If the server confirms the task is completed (e.g. after a refresh following a lost reply),
-    // any pending retry state is now resolved.
+    // clear matching retry state or surface conflict if someone else completed it differently.
     if (latest?.completed && !this.#inFlight.has(task.id)) {
+      const pendingOp = this.#operations.get(task.id);
       this.#operations.delete(task.id);
-      this.#failures.delete(task.id);
+      if (pendingOp && latest.note !== pendingOp.note) {
+        this.#failures.set(task.id, 'conflict');
+      } else {
+        this.#failures.delete(task.id);
+      }
     }
   }
 
