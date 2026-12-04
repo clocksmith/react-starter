@@ -173,7 +173,13 @@ describe('SessionCoordinator', () => {
       }
     });
 
+    let doneCount = 0;
+    coordinator.watch(
+      () => {},
+      () => doneCount++,
+    );
     await expect(coordinator.dispose()).rejects.toBeInstanceOf(AppFailure);
+    expect(doneCount).toBe(1);
     await coordinator.dispose();
     expect(order).toEqual(['second', 'first', 'second', 'first']);
   });

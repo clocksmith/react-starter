@@ -162,9 +162,16 @@ function TaskForm({
       <TaskStatus resource={resource} />
       <SectionHeading title={task.title} />
       {settled ? (
-        <ContentCard>
-          <BodyCopy>{task.note}</BodyCopy>
-        </ContentCard>
+        <>
+          <ContentCard>
+            <BodyCopy>{task.note}</BodyCopy>
+          </ContentCard>
+          {resource.failure && (
+            <BodyCopy tone="error" live>
+              {failureMessage(resource.failure)}
+            </BodyCopy>
+          )}
+        </>
       ) : (
         <>
           <NoteInput

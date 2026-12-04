@@ -175,13 +175,16 @@ describe('theme and notices', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Arm' }));
     expect(region.textContent).toBe('Ready for the next completion.');
     expect(region.dataset.visible).toBe('true');
+    const firstNode = region.firstElementChild;
+    expect(firstNode).not.toBeNull();
 
     await userEvent.click(screen.getByRole('button', { name: 'Arm' }));
     expect(region.textContent).toBe('Ready for the next completion.');
     expect(region.dataset.visible).toBe('true');
+    expect(region.firstElementChild).not.toBe(firstNode);
   });
 
-  it('auto-dismisses a notice after durationMs and clears when notified with empty text', async () => {
+  it('auto-dismisses a notice after durationMs, resets on repeat, and cancels timer on clear', async () => {
     vi.useFakeTimers();
     try {
       let send!: (text: string) => void;
@@ -199,11 +202,20 @@ describe('theme and notices', () => {
       act(() => send('Saved'));
       expect(region.textContent).toBe('Saved');
       expect(region.dataset.visible).toBe('true');
+      expect(vi.getTimerCount()).toBe(1);
       act(() => send(''));
       expect(region.textContent).toBe('');
       expect(region.dataset.visible).toBe('false');
-      act(() => send('Saved again'));
-      await act(() => vi.advanceTimersByTimeAsync(500));
+      expect(vi.getTimerCount()).toBe(0);
+
+      act(() => send('First'));
+      await act(() => vi.advanceTimersByTimeAsync(300));
+      expect(region.textContent).toBe('First');
+      act(() => send('Second'));
+      await act(() => vi.advanceTimersByTimeAsync(300));
+      expect(region.textContent).toBe('Second');
+      expect(region.dataset.visible).toBe('true');
+      await act(() => vi.advanceTimersByTimeAsync(200));
       expect(region.textContent).toBe('');
       expect(region.dataset.visible).toBe('false');
     } finally {
