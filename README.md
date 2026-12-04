@@ -14,12 +14,9 @@ Node pin; `package-lock.json` records dependency resolution.
 | `tool`          | Formatting, type checks, boundary checks, tests, independent consumer verification                                      |
 
 Neither package depends on a state or query library, and `core` does not depend on React. The
-example uses `useContext` for dependency injection, `useEffect` for resource lifecycle and cleanup
-(not screen-level data fetching), `useState` for ephemeral UI state, and `useSyncExternalStore` to
-read external session and repository snapshots. Task caches, optimistic completion, idempotency
-and conflict rules live in plain TypeScript infrastructure rather than a query cache such as
-`useQuery`, so they stay framework-free and isolated per session; apps that adopt a query library
-should mount its client inside `SessionGate`.
+example uses built-in React hooks (`useContext`, `useEffect`, `useState`, `useSyncExternalStore`)
+with task reconciliation in plain TypeScript infrastructure; see
+[React hooks and query caches](docs/architecture.md#react-hooks-and-query-caches) for the rules.
 
 ## Run and verify
 
@@ -44,14 +41,15 @@ npm run verify:consumer
 ```
 
 The example imports the packages through their built output, so run `npm run build` (or
-`tsc -b --watch`) after changing a package.
+`npx tsc -b --watch`) after changing a package.
 
 Unit and component tests run in Node and jsdom. They do not establish real-browser behaviour,
 assistive-technology behaviour, or anything about a real server.
 
 ## Consume from another app
 
-The packages are private and unpublished. From a sibling checkout, depend on them by path:
+The packages are private and unpublished. Build them here first (`npm ci && npm run build`), then
+depend on them by path from a sibling checkout:
 
 ```json
 {
@@ -64,14 +62,39 @@ The packages are private and unpublished. From a sibling checkout, depend on the
 
 Use the public entries only:
 
-```ts
-import { SessionCoordinator, AppFailure } from '@react-starter/core';
-import { UiTheme, PageSurface, ActionButton } from '@react-starter/ui';
+```tsx
+import { useSyncExternalStore } from 'react';
+import { SessionCoordinator } from '@react-starter/core';
+import { UiTheme, NoticeHost, PageSurface, ActionButton } from '@react-starter/ui';
 import '@react-starter/ui/styles.css'; // once, at the app root
+
+const coordinator = new SessionCoordinator();
+
+export function App() {
+  const state = useSyncExternalStore(
+    coordinator.subscribe,
+    () => coordinator.state,
+    () => coordinator.state,
+  );
+  return (
+    <UiTheme seedColor="#315b54">
+      <NoticeHost>
+        <PageSurface title="App">
+          <ActionButton
+            label={state.status === 'ready' ? 'Ready' : 'Sign in'}
+            pendingLabel="Switching"
+            onPress={() => void coordinator.activate({ accountId: 'A' })}
+          />
+        </PageSurface>
+      </NoticeHost>
+    </UiTheme>
+  );
+}
 ```
 
 Each package's `exports` field makes every other path unimportable, and
-`tool/verify_consumer.mjs` proves it from a throwaway project.
+`tool/verify_consumer.mjs` proves it from a throwaway project. Note that `SessionGate` in
+`example/src/app/SessionGate.tsx` is an example pattern to copy, not a package export.
 
 The names are scoped because unscoped `core` and `ui` already exist on the public npm registry;
 a scope removes any chance of installing someone else's package by mistake.

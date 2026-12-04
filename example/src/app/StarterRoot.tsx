@@ -6,19 +6,21 @@ import { StarterApp } from './App';
 import { createOperationId, ServicesProvider, type AppServices } from './composition';
 
 /**
- * The demo's services: a fresh coordinator and an in-memory server. This is the only place that
- * names the concrete repository and its adapter; swap it for real adapters in a real app.
+ * The demo's services: a fresh coordinator and an in-memory server. Swap this composition root for
+ * real adapters (and omit `memoryServer` and failure-simulation controls) in a real app.
  */
 export function createDemoServices(options: { latencyMs?: number } = {}): AppServices {
   const memoryServer = new MemoryTaskServer(options);
+  const coordinator = new SessionCoordinator();
   return {
-    coordinator: new SessionCoordinator(),
+    coordinator,
     memoryServer,
     createTaskRepository: (session) =>
       new SessionTaskRepository({
         session,
         api: memoryServer.forAccount(session.key.identity),
         newOperationId: createOperationId,
+        diagnostics: coordinator.diagnostics,
       }),
   };
 }

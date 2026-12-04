@@ -22,6 +22,7 @@
 
   color-scheme: light;
   min-height: 100vh;
+  min-height: 100dvh;
   background: var(--ui-surface);
   color: var(--ui-text);
   font-family: var(--ui-font);
@@ -100,7 +101,12 @@
   margin: 0;
 }
 
-.ui-async-error:empty {
+.ui-section > .ui-button {
+  align-self: flex-start;
+}
+
+.ui-async-error:empty,
+.ui-error:empty {
   display: none;
 }
 
@@ -166,7 +172,7 @@
   /* A comfortable touch target at any text size. */
   min-height: 2.75rem;
   padding: 0.5rem 1.25rem;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: 999px;
   font: inherit;
   font-weight: 600;
@@ -293,8 +299,9 @@
 
 .ui-notice {
   position: fixed;
+  z-index: 100;
   inset-inline: 1rem;
-  bottom: 1rem;
+  bottom: max(1rem, env(safe-area-inset-bottom));
   max-width: 30rem;
   margin-inline: auto;
   padding: 0.75rem 1rem;
@@ -311,6 +318,16 @@
   padding: 0;
   overflow: hidden;
   white-space: nowrap;
+}
+
+@media (max-width: 30rem) {
+  .ui-theme {
+    --ui-inset: 1rem;
+  }
+
+  .ui-heading-title {
+    font-size: clamp(1.5rem, 6vw, 2rem);
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

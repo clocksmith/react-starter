@@ -45,18 +45,18 @@ export class MemoryTaskServer {
       },
       complete: async (id, { note, etag, operationId }) => {
         this.completionRequests++;
+        const resultKey = JSON.stringify([account, operationId]);
+        const cached = this.#results.get(resultKey);
+        if (cached) {
+          await delay(this.latencyMs);
+          if (cached.id !== id || cached.note !== note || cached.etag !== etag) {
+            throw new AppFailure('validation');
+          }
+          return cached.task;
+        }
         const behavior = this.#nextCompletion.get(account) ?? 'succeed';
         this.#nextCompletion.delete(account);
         await delay(this.latencyMs);
-        // Idempotency: the same operation id returns the first result, for this account only.
-        const resultKey = JSON.stringify([account, operationId]);
-        const previous = this.#results.get(resultKey);
-        if (previous) {
-          if (previous.id !== id || previous.note !== note || previous.etag !== etag) {
-            throw new AppFailure('validation');
-          }
-          return previous.task;
-        }
         if (behavior === 'reject') throw new AppFailure('validation');
         const task = tasks().get(id);
         if (!task) throw new AppFailure('validation');

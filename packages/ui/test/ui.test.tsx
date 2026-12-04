@@ -175,6 +175,40 @@ describe('theme and notices', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Arm' }));
     expect(region.textContent).toBe('Ready for the next completion.');
     expect(region.dataset.visible).toBe('true');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Arm' }));
+    expect(region.textContent).toBe('Ready for the next completion.');
+    expect(region.dataset.visible).toBe('true');
+  });
+
+  it('auto-dismisses a notice after durationMs and clears when notified with empty text', async () => {
+    vi.useFakeTimers();
+    try {
+      let send!: (text: string) => void;
+      function Trigger() {
+        send = useNotice();
+        return null;
+      }
+      render(
+        <NoticeHost durationMs={500}>
+          <Trigger />
+        </NoticeHost>,
+      );
+      const region = screen.getByRole('status');
+      const { act } = await import('@testing-library/react');
+      act(() => send('Saved'));
+      expect(region.textContent).toBe('Saved');
+      expect(region.dataset.visible).toBe('true');
+      act(() => send(''));
+      expect(region.textContent).toBe('');
+      expect(region.dataset.visible).toBe('false');
+      act(() => send('Saved again'));
+      await act(() => vi.advanceTimersByTimeAsync(500));
+      expect(region.textContent).toBe('');
+      expect(region.dataset.visible).toBe('false');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('refuses to notify without a host', () => {

@@ -6,33 +6,33 @@ own adapters and real-browser evidence; they are not implied by the starter's te
 
 ## Enforced ownership
 
-| Boundary                 | Path                                         | Allowed responsibility                                                                     |
-| ------------------------ | -------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Domain                   | `example/src/features/*/domain/`             | Types and repository contracts. No React, no platform APIs                                 |
-| Application, when needed | `example/src/features/*/application/`        | Business operations over domain contracts, never concrete adapters                         |
-| Infrastructure           | `example/src/features/*/infrastructure/`     | API adapters, persistence, repository reconciliation. No React                             |
-| Presentation             | `example/src/features/*/presentation/`       | Hooks that project repository state, local drafts, and screens composed from ui components |
-| Composition              | `example/src/app/`, `example/src/main.tsx`   | Service creation, context providers, the session gate, navigation, bootstrap               |
-| Design system            | `packages/ui/`, `example/src/design_system/` | Visual components, layout, tokens, interaction and accessibility; app branding             |
-| Shared domain utilities  | `packages/core/`                             | Sessions, failures, diagnostics                                                            |
-| Localization             | `example/src/l10n/`                          | Labels and safe failure-to-text mapping                                                    |
+| Boundary                 | Path                                                                    | Allowed responsibility                                                                     |
+| ------------------------ | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Domain                   | `example/src/features/*/domain/`                                        | Types and repository contracts. No React, no platform APIs                                 |
+| Application, when needed | `example/src/features/*/application/`, `example/src/application/`       | Business operations over domain contracts, never concrete adapters                         |
+| Infrastructure           | `example/src/features/*/infrastructure/`                                | API adapters, persistence, repository reconciliation. No React                             |
+| Presentation             | `example/src/features/*/presentation/`                                  | Hooks that project repository state, local drafts, and screens composed from ui components |
+| Composition              | `example/src/app/`, `example/src/main.tsx`, `example/src/vite-env.d.ts` | Service creation, context providers, the session gate, navigation, bootstrap               |
+| Design system            | `packages/ui/`, `example/src/design_system/`                            | Visual components, layout, tokens, interaction and accessibility; app branding             |
+| Shared domain utilities  | `packages/core/`                                                        | Sessions, failures, diagnostics                                                            |
+| Localization             | `example/src/l10n/`                                                     | Labels and safe failure-to-text mapping                                                    |
 
 The task flow needs no application layer today: presentation calls the repository contract and
 infrastructure owns reconciliation. Add orchestration only when a business rule requires it.
 
 Who may import what:
 
-| Layer          | May import                                        | External packages              |
-| -------------- | ------------------------------------------------- | ------------------------------ |
-| core           | core                                              | none                           |
-| ui             | ui                                                | `react`                        |
-| domain         | core, domain                                      | none                           |
-| application    | core, domain, application                         | none                           |
-| infrastructure | core, domain, infrastructure                      | none                           |
-| presentation   | core, ui, domain, application, presentation, l10n | `react` (hooks and types only) |
-| composition    | everything                                        | `react`, `react-dom/client`    |
-| design         | ui, design                                        | none                           |
-| l10n           | core, l10n                                        | none                           |
+| Layer          | May import                                        | External packages                                                                           |
+| -------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| core           | core                                              | none                                                                                        |
+| ui             | ui                                                | `react`                                                                                     |
+| domain         | core, domain                                      | none                                                                                        |
+| application    | core, domain, application                         | none                                                                                        |
+| infrastructure | core, domain, infrastructure                      | none                                                                                        |
+| presentation   | core, ui, domain, application, presentation, l10n | `react` (`createContext`, hooks and `ReactNode` type only)                                  |
+| composition    | everything                                        | `react` (`Fragment`, `StrictMode`, `createContext`, hooks, `ReactNode`), `react-dom/client` |
+| design         | ui, design                                        | none                                                                                        |
+| l10n           | core, l10n                                        | none                                                                                        |
 
 ## What the checker enforces
 
@@ -134,5 +134,6 @@ The starter does not bundle a query library such as TanStack Query (`useQuery`):
 - Account switches revoke the `SessionHandle`, tear down `SessionScope` and unmount the subtree
   below `SessionGate`, eliminating global cache leakage between accounts.
 - Consuming apps that add a query library for read-heavy endpoints should create a fresh
-  `QueryClient` inside `SessionGate` (so switching accounts discards the cache) while keeping
-  session-checked write and idempotency invariants in `infrastructure`.
+  `QueryClient` inside the subtree guarded by `example/src/app/SessionGate.tsx` (a local
+  composition pattern, not a package export) while keeping session-checked write and idempotency
+  invariants in `infrastructure`.

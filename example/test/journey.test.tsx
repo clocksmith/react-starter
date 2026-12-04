@@ -106,4 +106,31 @@ describe('task journey against the synthetic backend', () => {
     expect(await screen.findByText('Checked')).toBeTruthy();
     await waitFor(() => expect(screen.getByText(Strings.completed)).toBeTruthy());
   });
+
+  it('preserves a lost completion note across back navigation and avoids duplicate retry buttons', async () => {
+    render(<StarterRoot createServices={() => createDemoServices({ latencyMs: 5 })} />);
+    await press(Strings.accountA);
+    await userEvent.click(await tile(/A: Plan the first release/));
+    const note = await screen.findByRole('textbox', { name: Strings.note });
+    await userEvent.type(note, 'Preserved across navigation');
+    await press(Strings.loseNext);
+    await press(Strings.complete);
+    expect(await screen.findByText(failureMessage('unavailable'))).toBeTruthy();
+
+    // Write failure renders only "Retry completion", not AsyncContent's read-retry "Retry".
+    expect(screen.queryByRole('button', { name: Strings.retry })).toBeNull();
+    expect(screen.getByRole('button', { name: Strings.retryCompletion })).toBeTruthy();
+
+    // Navigating away and back keeps the stored note visible and retriable, then switching
+    // accounts clears any earlier toast notice.
+    await press(Strings.back);
+    await userEvent.click(await tile(/A: Plan the first release/));
+    expect(await screen.findByRole('textbox', { name: Strings.note })).toHaveProperty(
+      'value',
+      'Preserved across navigation',
+    );
+    await press(Strings.accountB);
+    expect(await tile(/B: Plan the first release/)).toBeTruthy();
+    expect(screen.queryByText(Strings.failureArmed)).toBeNull();
+  });
 });

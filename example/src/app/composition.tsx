@@ -45,7 +45,11 @@ export function useServices(): AppServices {
 /** The coordinator's current state. Re-renders on every transition. */
 export function useSessionState(): SessionState {
   const { coordinator } = useServices();
-  return useSyncExternalStore(coordinator.subscribe, () => coordinator.state);
+  return useSyncExternalStore(
+    coordinator.subscribe,
+    () => coordinator.state,
+    () => coordinator.state,
+  );
 }
 
 /** Commands for changing account. Failures surface through the session state, not as throws. */

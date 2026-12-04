@@ -31,9 +31,11 @@ export class SessionTaskRepository implements TaskRepository {
   readonly #confirmed = new Map<string, Task>();
   readonly #operations = new Map<string, Completion>();
   readonly #inFlight = new Map<string, Promise<void>>();
+  readonly #readFailures = new Map<string, FailureKind>();
   readonly #failures = new Map<string, FailureKind>();
   readonly #readGenerations = new Map<string, number>();
   readonly #loading = new Set<string>();
+  readonly #unregisterCleanup: () => void;
   #ids: string[] = [];
   #listLoaded = false;
   #listLoading = false;
@@ -57,7 +59,7 @@ export class SessionTaskRepository implements TaskRepository {
     this.#newOperationId = options.newOperationId;
     this.#diagnostics = options.diagnostics ?? new Diagnostics();
     // The session closes this repository even if composition forgets to.
-    this.#session.registerCleanup(this.close);
+    this.#unregisterCleanup = this.#session.registerCleanup(this.close);
   }
 
   get subscriberCount(): number {
@@ -109,6 +111,7 @@ export class SessionTaskRepository implements TaskRepository {
         sessionKey: this.#session.key,
         tasks: this.#ids.map((id) => this.snapshot(id)),
         loading: this.#listLoading,
+        loaded: this.#listLoaded,
         ...(this.#listFailure ? { failure: this.#listFailure } : {}),
       };
       this.#listCache = { version: this.#version, value };
@@ -122,16 +125,20 @@ export class SessionTaskRepository implements TaskRepository {
     const confirmed = this.#confirmed.get(id);
     const pending = this.#inFlight.has(id);
     const operation = this.#operations.get(id);
+    const readFailure = this.#readFailures.get(id);
     const failure = this.#failures.get(id);
     // While a completion is in flight, show its result optimistically.
     const task =
       pending && operation && confirmed ? completeTask(confirmed, operation.note) : confirmed;
+    const needsRetry = operation !== undefined && !pending;
     const value: TaskResource = {
       sessionKey: this.#session.key,
       ...(task ? { task } : {}),
       loading: this.#loading.has(id),
       pending,
-      needsRetry: operation !== undefined && !pending,
+      needsRetry,
+      ...(operation ? { pendingNote: operation.note } : {}),
+      ...(readFailure ? { readFailure } : {}),
       ...(failure ? { failure } : {}),
     };
     this.#taskCache.set(id, { version: this.#version, value });
@@ -142,12 +149,20 @@ export class SessionTaskRepository implements TaskRepository {
   #merge(task: Task): void {
     const current = this.#confirmed.get(task.id);
     if (!current || task.revision > current.revision) this.#confirmed.set(task.id, task);
+    const latest = this.#confirmed.get(task.id);
+    // If the server confirms the task is completed (e.g. after a refresh following a lost reply),
+    // any pending retry state is now resolved.
+    if (latest?.completed && !this.#inFlight.has(task.id)) {
+      this.#operations.delete(task.id);
+      this.#failures.delete(task.id);
+    }
   }
 
   readonly refreshList = async (): Promise<void> => {
     this.#requireActive();
     const generation = ++this.#listGeneration;
     const mutation = this.#mutationGeneration;
+    const startedAt = Date.now();
     this.#listLoading = true;
     this.#listFailure = undefined;
     this.#emit();
@@ -156,14 +171,28 @@ export class SessionTaskRepository implements TaskRepository {
       // After every await: the account may have changed, or a newer refresh may have started.
       if (!this.#active || generation !== this.#listGeneration) return;
       for (const task of tasks) this.#merge(task);
-      // A list fetched before a write must not decide membership after it.
-      if (mutation === this.#mutationGeneration) {
+      // A stale list still initializes empty list membership so initial load never stays blank,
+      // while confirmed revisions are protected by #merge().
+      if (mutation === this.#mutationGeneration || !this.#listLoaded) {
         this.#ids = [...new Set(tasks.map((task) => task.id))];
         this.#listLoaded = true;
       }
+      this.#diagnostics.record({
+        operation: 'read',
+        outcome: 'succeeded',
+        elapsedMs: Date.now() - startedAt,
+      });
     } catch (error) {
-      if (this.#active && generation === this.#listGeneration)
-        this.#listFailure = failureKindOf(error);
+      if (this.#active && generation === this.#listGeneration) {
+        const failure = failureKindOf(error);
+        this.#listFailure = failure;
+        this.#diagnostics.record({
+          operation: 'read',
+          outcome: 'failed',
+          failure,
+          elapsedMs: Date.now() - startedAt,
+        });
+      }
     } finally {
       if (this.#active && generation === this.#listGeneration) {
         this.#listLoading = false;
@@ -176,16 +205,31 @@ export class SessionTaskRepository implements TaskRepository {
     this.#requireActive();
     const generation = (this.#readGenerations.get(id) ?? 0) + 1;
     this.#readGenerations.set(id, generation);
+    const startedAt = Date.now();
     this.#loading.add(id);
-    this.#failures.delete(id);
+    this.#readFailures.delete(id);
     this.#emit();
     const current = () => this.#active && generation === this.#readGenerations.get(id);
     try {
       const task = await this.#api.read(id);
       if (!current()) return;
       this.#merge(task);
+      this.#diagnostics.record({
+        operation: 'refresh',
+        outcome: 'succeeded',
+        elapsedMs: Date.now() - startedAt,
+      });
     } catch (error) {
-      if (current()) this.#failures.set(id, failureKindOf(error));
+      if (current()) {
+        const failure = failureKindOf(error);
+        this.#readFailures.set(id, failure);
+        this.#diagnostics.record({
+          operation: 'refresh',
+          outcome: 'failed',
+          failure,
+          elapsedMs: Date.now() - startedAt,
+        });
+      }
     } finally {
       if (current()) {
         this.#loading.delete(id);
@@ -254,6 +298,7 @@ export class SessionTaskRepository implements TaskRepository {
     resolve: () => void,
     reject: (failure: AppFailure) => void,
   ): Promise<void> {
+    const startedAt = Date.now();
     try {
       const task = await this.#api.complete(id, {
         note: operation.note,
@@ -263,7 +308,13 @@ export class SessionTaskRepository implements TaskRepository {
       this.#requireActive();
       this.#merge(task);
       this.#operations.delete(id);
-      this.#diagnostics.record({ operation: 'submit', outcome: 'succeeded' });
+      this.#readFailures.delete(id);
+      this.#failures.delete(id);
+      this.#diagnostics.record({
+        operation: 'submit',
+        outcome: 'succeeded',
+        elapsedMs: Date.now() - startedAt,
+      });
       resolve();
     } catch (error) {
       const kind: FailureKind = this.#active ? failureKindOf(error) : 'sessionExpired';
@@ -271,9 +322,14 @@ export class SessionTaskRepository implements TaskRepository {
         this.#failures.set(id, kind);
         // Only an uncertain outcome keeps the operation for an identical retry.
         if (kind !== 'unavailable' && kind !== 'unexpected') this.#operations.delete(id);
-        this.#diagnostics.record({ operation: 'submit', outcome: 'failed', failure: kind });
+        this.#diagnostics.record({
+          operation: 'submit',
+          outcome: 'failed',
+          failure: kind,
+          elapsedMs: Date.now() - startedAt,
+        });
       }
-      reject(new AppFailure(kind));
+      reject(new AppFailure(kind, { cause: error }));
     } finally {
       this.#inFlight.delete(id);
       ++this.#mutationGeneration;
@@ -285,13 +341,17 @@ export class SessionTaskRepository implements TaskRepository {
   readonly close = (): void => {
     if (this.#closed) return;
     this.#closed = true;
+    this.#unregisterCleanup();
     this.#listeners.clear();
     this.#confirmed.clear();
     this.#operations.clear();
+    this.#inFlight.clear();
+    this.#readFailures.clear();
     this.#failures.clear();
     this.#loading.clear();
     this.#ids = [];
     this.#listLoading = false;
+    this.#listLoaded = false;
     this.#listFailure = undefined;
     // One last version bump so no reader can be handed a cached snapshot of the old account.
     this.#version++;

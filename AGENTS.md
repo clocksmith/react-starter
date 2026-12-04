@@ -16,11 +16,9 @@ idiomatic to React.
   the brand, navigation and feature behaviour.
 - The example owns task models, repository reconciliation, transport adapters, context
   composition, the session gate and navigation.
-- State uses React's built-in hooks only: `useContext` for injection, `useEffect` for resource
-  lifecycle and cleanup (never screen-level fetching), `useState` for ephemeral UI state, and
-  `useSyncExternalStore` for external snapshots. Do not add a state or query library (such as
-  `useQuery`) to the starter; consuming apps that add one should scope its client inside
-  `SessionGate`.
+- State uses React's built-in hooks only (no state or query library); see
+  [React hooks and query caches](docs/architecture.md#react-hooks-and-query-caches) for the per-hook
+  rules and guidance on scoping an optional query client inside `example/src/app/SessionGate.tsx`.
 - One services context at the root; session keys isolate accounts, late work, effects and local
   drafts.
 - Never put credentials or user payloads in diagnostics; use synthetic data in the example.

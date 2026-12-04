@@ -145,4 +145,36 @@ describe('SessionCoordinator', () => {
     await coordinator.signOut();
     expect(coordinator.state).not.toBe(before);
   });
+
+  it('unregisters cleanups, preserves LIFO retry order, and lets failed dispose retry', async () => {
+    const coordinator = new SessionCoordinator();
+    await coordinator.activate({ accountId: 'A' });
+    const session = coordinator.state.session!;
+    const order: string[] = [];
+    let failFirst = true;
+    let failSecond = true;
+    session.registerCleanup(() => {
+      order.push('first');
+      if (failFirst) {
+        failFirst = false;
+        throw new Error('first transient error');
+      }
+    });
+    const unregisterRemoved = session.registerCleanup(() => {
+      order.push('removed');
+    });
+    unregisterRemoved();
+    unregisterRemoved();
+    session.registerCleanup(() => {
+      order.push('second');
+      if (failSecond) {
+        failSecond = false;
+        throw new Error('second transient error');
+      }
+    });
+
+    await expect(coordinator.dispose()).rejects.toBeInstanceOf(AppFailure);
+    await coordinator.dispose();
+    expect(order).toEqual(['second', 'first', 'second', 'first']);
+  });
 });

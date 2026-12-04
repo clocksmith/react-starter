@@ -13,8 +13,8 @@ export function ActionButton({ label, pendingLabel, onPress, pending = false }: 
       type="button"
       className="ui-button ui-button-primary"
       disabled={pending || !onPress}
-      // Announces the change to "Saving" without moving focus.
-      aria-live={pending ? 'polite' : undefined}
+      // Keep the live region present before the label flips to pendingLabel.
+      aria-live="polite"
       aria-busy={pending || undefined}
       onClick={onPress}
     >
