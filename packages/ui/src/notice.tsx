@@ -3,13 +3,17 @@ import {
   useCallback,
   useContext,
   useEffect,
-  useMemo,
   useRef,
   useState,
   type ReactNode,
 } from 'react';
 
-type Notify = (text: string) => void;
+export type Notify = (text: string) => void;
+
+export type NoticeHostProps = {
+  readonly children: ReactNode;
+  readonly durationMs?: number;
+};
 
 const NoticeContext = createContext<Notify | null>(null);
 
@@ -17,21 +21,25 @@ const NoticeContext = createContext<Notify | null>(null);
  * Hosts brief confirmations for everything inside it. The message region stays in the document, so
  * assistive technology announces each new notice without focus moving.
  */
-export function NoticeHost({
-  children,
-  durationMs = 4000,
-}: {
-  readonly children: ReactNode;
-  readonly durationMs?: number;
-}) {
-  const [text, setText] = useState('');
+export function NoticeHost({ children, durationMs = 4000 }: NoticeHostProps) {
+  const [notice, setNotice] = useState({ id: 0, text: '' });
+  const nextId = useRef(1);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const notify = useCallback<Notify>(
     (next) => {
-      if (timer.current) clearTimeout(timer.current);
-      setText(next);
-      timer.current = setTimeout(() => setText(''), durationMs);
+      if (timer.current) {
+        clearTimeout(timer.current);
+        timer.current = null;
+      }
+      const id = nextId.current++;
+      setNotice({ id, text: next });
+      if (next !== '') {
+        timer.current = setTimeout(() => {
+          timer.current = null;
+          setNotice((current) => (current.id === id ? { id: current.id, text: '' } : current));
+        }, durationMs);
+      }
     },
     [durationMs],
   );
@@ -43,12 +51,11 @@ export function NoticeHost({
     [],
   );
 
-  const value = useMemo(() => notify, [notify]);
   return (
-    <NoticeContext.Provider value={value}>
+    <NoticeContext.Provider value={notify}>
       {children}
-      <div className="ui-notice" role="status" aria-live="polite" data-visible={text !== ''}>
-        {text}
+      <div className="ui-notice" role="status" aria-live="polite" data-visible={notice.text !== ''}>
+        {notice.text !== '' ? <span key={notice.id}>{notice.text}</span> : null}
       </div>
     </NoticeContext.Provider>
   );

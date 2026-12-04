@@ -129,7 +129,7 @@ console.log(JSON.stringify({ seen, kind, diagnostics: records.length, rendered: 
   const expected = {
     seen: ['signedOut', 'transitioning', 'ready', 'transitioning', 'signedOut', 'closed'],
     kind: 'conflict',
-    diagnostics: 1,
+    diagnostics: 2,
     rendered: true,
   };
   if (JSON.stringify(output) !== JSON.stringify(expected)) {

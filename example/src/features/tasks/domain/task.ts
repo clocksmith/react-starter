@@ -33,6 +33,9 @@ export type TaskResource = {
   readonly pending: boolean;
   /** A completion's outcome is unknown; retrying sends the same operation again. */
   readonly needsRetry: boolean;
+  /** Note captured for an active or retriable completion so navigation back keeps it visible. */
+  readonly pendingNote?: string;
+  readonly readFailure?: FailureKind;
   readonly failure?: FailureKind;
 };
 
@@ -40,6 +43,7 @@ export type TaskListResource = {
   readonly sessionKey: SessionKey;
   readonly tasks: readonly TaskResource[];
   readonly loading: boolean;
+  readonly loaded?: boolean;
   readonly failure?: FailureKind;
 };
 

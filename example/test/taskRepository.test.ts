@@ -231,3 +231,61 @@ describe('MemoryTaskServer', () => {
     ).rejects.toMatchObject({ kind: 'conflict' });
   });
 });
+
+describe('SessionTaskRepository edge cases', () => {
+  it('resolves needsRetry when refresh observes completion and keeps read errors separate from write errors', async () => {
+    const coordinator = new SessionCoordinator();
+    await coordinator.activate({ accountId: 'A' });
+    const server = new MemoryTaskServer({ latencyMs: 0 });
+    const api = server.forAccount({ accountId: 'A' });
+    const repo = new SessionTaskRepository({
+      session: coordinator.state.session!,
+      api,
+      newOperationId: () => 'op-lost',
+      diagnostics: coordinator.diagnostics,
+    });
+    await repo.refreshList();
+    server.simulateNextCompletion({ accountId: 'A' }, 'loseResponse');
+    await expect(repo.complete('1', 'Stored note')).rejects.toMatchObject({ kind: 'unavailable' });
+
+    expect(repo.snapshot('1').needsRetry).toBe(true);
+    expect(repo.snapshot('1').pendingNote).toBe('Stored note');
+    expect(repo.snapshot('1').readFailure).toBeUndefined();
+    expect(repo.snapshot('1').failure).toBe('unavailable');
+
+    await repo.refresh('1');
+    const resolved = repo.snapshot('1');
+    expect(resolved.task?.completed).toBe(true);
+    expect(resolved.task?.note).toBe('Stored note');
+    expect(resolved.needsRetry).toBe(false);
+    expect(resolved.failure).toBeUndefined();
+    expect(resolved.pendingNote).toBeUndefined();
+    await coordinator.dispose();
+  });
+
+  it('does not leave initial list stuck empty if a write starts while initial refreshList is in flight', async () => {
+    const coordinator = new SessionCoordinator();
+    await coordinator.activate({ accountId: 'A' });
+    const api = new ControlledApi();
+    const repo = new SessionTaskRepository({
+      session: coordinator.state.session!,
+      api,
+      newOperationId: () => 'op-race',
+    });
+    const listPromise = repo.refreshList();
+    await repo.refresh('1');
+    const writePromise = repo.complete('1', 'First');
+    api.writeResponse.resolve(
+      task({ revision: 8, versionToken: 'v8', completed: true, note: 'First' }),
+    );
+    await writePromise;
+    api.listResponse.resolve([task(), task({ id: '2', title: 'Second', revision: 1 })]);
+    await listPromise;
+
+    const list = repo.listSnapshot();
+    expect(list.loaded).toBe(true);
+    expect(list.tasks.map((item) => item.task?.id)).toEqual(['1', '2']);
+    expect(list.tasks[0]?.task?.completed).toBe(true);
+    await coordinator.dispose();
+  });
+});

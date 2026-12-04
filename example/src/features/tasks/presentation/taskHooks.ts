@@ -4,6 +4,7 @@ import type { TaskListResource, TaskRepository, TaskResource } from '../domain/t
 import { TaskRepositoryContext } from './taskContext';
 
 const noWatch = () => () => {};
+const serverNull = () => null;
 
 export function useTaskRepository(): TaskRepository | null {
   return useContext(TaskRepositoryContext);
@@ -15,8 +16,10 @@ export function useTaskRepository(): TaskRepository | null {
  */
 export function useTaskList(session: SessionHandle): TaskListResource | null {
   const repository = useTaskRepository();
-  const value = useSyncExternalStore(repository ? repository.watchList : noWatch, () =>
-    repository ? repository.listSnapshot() : null,
+  const value = useSyncExternalStore(
+    repository ? repository.watchList : noWatch,
+    () => (repository ? repository.listSnapshot() : null),
+    serverNull,
   );
   return value?.sessionKey === session.key ? value : null;
 }
@@ -28,6 +31,10 @@ export function useTask(session: SessionHandle, id: string): TaskResource | null
     (onChange: () => void) => (repository ? repository.watch(id, onChange) : () => {}),
     [repository, id],
   );
-  const value = useSyncExternalStore(watch, () => (repository ? repository.snapshot(id) : null));
+  const value = useSyncExternalStore(
+    watch,
+    () => (repository ? repository.snapshot(id) : null),
+    serverNull,
+  );
   return value?.sessionKey === session.key ? value : null;
 }

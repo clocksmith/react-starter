@@ -1,14 +1,13 @@
 import { useId, type ReactNode } from 'react';
 import { ContentArea } from './theme.js';
 
-/** Ordinary page structure. Feature code supplies content, never layout values. */
-export function PageSurface({
-  title,
-  children,
-}: {
+export type PageSurfaceProps = {
   readonly title: string;
   readonly children: ReactNode;
-}) {
+};
+
+/** Ordinary page structure. Feature code supplies content, never layout values. */
+export function PageSurface({ title, children }: PageSurfaceProps) {
   return (
     <div className="ui-page">
       <header className="ui-page-bar">
@@ -23,24 +22,27 @@ export function PageSurface({
   );
 }
 
+export type SectionProps = { readonly children: ReactNode };
+
 /** Vertical content rhythm shared by pages, forms and cards. */
-export function Section({ children }: { readonly children: ReactNode }) {
+export function Section({ children }: SectionProps) {
   return <div className="ui-section">{children}</div>;
 }
 
+export type ActionGroupProps = { readonly children: ReactNode };
+
 /** A row of related actions that wraps on narrow screens. */
-export function ActionGroup({ children }: { readonly children: ReactNode }) {
+export function ActionGroup({ children }: ActionGroupProps) {
   return <div className="ui-action-group">{children}</div>;
 }
 
-/** A low-emphasis action. Omit `onPress` to disable it. */
-export function SecondaryAction({
-  label,
-  onPress,
-}: {
+export type SecondaryActionProps = {
   readonly label: string;
   readonly onPress?: (() => void) | undefined;
-}) {
+};
+
+/** A low-emphasis action. Omit `onPress` to disable it. */
+export function SecondaryAction({ label, onPress }: SecondaryActionProps) {
   return (
     <button
       type="button"
@@ -53,15 +55,13 @@ export function SecondaryAction({
   );
 }
 
-export function SectionHeading({
-  title,
-  eyebrow,
-  description,
-}: {
+export type SectionHeadingProps = {
   readonly title: string;
   readonly eyebrow?: string;
   readonly description?: string;
-}) {
+};
+
+export function SectionHeading({ title, eyebrow, description }: SectionHeadingProps) {
   return (
     <div className="ui-heading">
       {eyebrow && <p className="ui-eyebrow">{eyebrow}</p>}
@@ -71,7 +71,9 @@ export function SectionHeading({
   );
 }
 
-export function ContentCard({ children }: { readonly children: ReactNode }) {
+export type ContentCardProps = { readonly children: ReactNode };
+
+export function ContentCard({ children }: ContentCardProps) {
   return (
     <div className="ui-card ui-card-padded">
       <Section>{children}</Section>
@@ -79,22 +81,32 @@ export function ContentCard({ children }: { readonly children: ReactNode }) {
   );
 }
 
-export function BodyCopy({ children }: { readonly children: string }) {
-  return <p className="ui-body">{children}</p>;
+export type BodyCopyProps = {
+  readonly children: string;
+  readonly tone?: 'default' | 'error';
+  readonly live?: boolean;
+};
+
+export function BodyCopy({ children, tone = 'default', live = false }: BodyCopyProps) {
+  return (
+    <p
+      className={tone === 'error' ? 'ui-error' : 'ui-body'}
+      role={live ? (tone === 'error' ? 'alert' : 'status') : undefined}
+    >
+      {children}
+    </p>
+  );
 }
 
-/** A navigable resource, independent of models, repositories or accounts. */
-export function ActionTile({
-  title,
-  status,
-  onPress,
-  highlighted = false,
-}: {
+export type ActionTileProps = {
   readonly title: string;
   readonly status: ReactNode;
   readonly onPress: () => void;
   readonly highlighted?: boolean;
-}) {
+};
+
+/** A navigable resource, independent of models, repositories or accounts. */
+export function ActionTile({ title, status, onPress, highlighted = false }: ActionTileProps) {
   return (
     <button type="button" className="ui-card ui-tile" onClick={onPress}>
       <span className="ui-tile-mark" data-highlighted={highlighted} aria-hidden="true" />
@@ -110,19 +122,27 @@ export function ActionTile({
   );
 }
 
-export function StatusBadge({
-  label,
-  highlighted = false,
-}: {
+export type StatusBadgeProps = {
   readonly label: string;
   readonly highlighted?: boolean;
-}) {
+};
+
+export function StatusBadge({ label, highlighted = false }: StatusBadgeProps) {
   return (
     <span className="ui-badge" data-highlighted={highlighted}>
       {label}
     </span>
   );
 }
+
+export type NoteInputProps = {
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+  readonly label: string;
+  readonly hint: string;
+  readonly readOnly?: boolean;
+  readonly errorMessage?: string | undefined;
+};
 
 /** A labelled multi-line text field. The caller owns the text. */
 export function NoteInput({
@@ -131,14 +151,10 @@ export function NoteInput({
   label,
   hint,
   readOnly = false,
-}: {
-  readonly value: string;
-  readonly onChange: (value: string) => void;
-  readonly label: string;
-  readonly hint: string;
-  readonly readOnly?: boolean;
-}) {
+  errorMessage,
+}: NoteInputProps) {
   const id = useId();
+  const errorId = `${id}-error`;
   return (
     <div className="ui-field">
       <label className="ui-label" htmlFor={id}>
@@ -151,8 +167,13 @@ export function NoteInput({
         value={value}
         placeholder={hint}
         readOnly={readOnly}
+        aria-invalid={errorMessage ? true : undefined}
+        aria-describedby={errorMessage ? errorId : undefined}
         onChange={(event) => onChange(event.currentTarget.value)}
       />
+      <p id={errorId} className="ui-error" role="status" aria-live="polite">
+        {errorMessage ?? null}
+      </p>
     </div>
   );
 }

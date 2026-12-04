@@ -6,10 +6,6 @@ export type SessionIdentity = {
   readonly tenantId?: string;
 };
 
-export function sameIdentity(a: SessionIdentity, b: SessionIdentity): boolean {
-  return a.accountId === b.accountId && a.tenantId === b.tenantId;
-}
-
 let nextOwner = 0;
 
 /**
@@ -32,6 +28,7 @@ export class SessionKey {
 }
 
 export type SessionCleanup = () => void | Promise<void>;
+type CleanupEntry = { readonly fn: SessionCleanup };
 
 /** Internal controls for a handle, held only by the coordinator that created it. */
 type HandleControls = { revoke(): void; close(): Promise<void> };
@@ -40,7 +37,7 @@ const controls = new WeakMap<SessionHandle, HandleControls>();
 /** A revocable capability. Check after each await before publishing or mutating. */
 export class SessionHandle {
   readonly key: SessionKey;
-  #cleanups: SessionCleanup[] = [];
+  #cleanups: CleanupEntry[] = [];
   #active = true;
   #closing: Promise<void> | null = null;
 
@@ -53,7 +50,12 @@ export class SessionHandle {
       },
       close: () => {
         this.#active = false;
-        return (this.#closing ??= this.#drain());
+        if (this.#closing) return this.#closing;
+        const closing = this.#drain().then(undefined, (error) => {
+          if (this.#closing === closing) this.#closing = null;
+          throw error;
+        });
+        return (this.#closing = closing);
       },
     });
   }
@@ -66,9 +68,15 @@ export class SessionHandle {
     if (!this.#active) throw new AppFailure('sessionExpired');
   }
 
-  registerCleanup(cleanup: SessionCleanup): void {
+  /** Registers cleanup and returns an idempotent unregister callback for scope teardown. */
+  registerCleanup(cleanup: SessionCleanup): () => void {
     this.requireActive();
-    this.#cleanups.push(cleanup);
+    const entry: CleanupEntry = { fn: cleanup };
+    this.#cleanups.push(entry);
+    return () => {
+      const index = this.#cleanups.indexOf(entry);
+      if (index !== -1) this.#cleanups.splice(index, 1);
+    };
   }
 
   async #drain(): Promise<void> {
@@ -76,16 +84,18 @@ export class SessionHandle {
     let failed = false;
     const pending = [...this.#cleanups].reverse();
     this.#cleanups = [];
-    for (const cleanup of pending) {
+    const retry: CleanupEntry[] = [];
+    for (const entry of pending) {
       try {
-        await cleanup();
+        await entry.fn();
       } catch (error) {
         if (!failed) firstError = error;
         failed = true;
-        // Kept so that a retried transition runs it again.
-        this.#cleanups.push(cleanup);
+        retry.push(entry);
       }
     }
+    // Preserve original LIFO registration order when failed cleanups are retried.
+    this.#cleanups = retry.reverse();
     this.#closing = null;
     if (failed) throw new AppFailure('unexpected', { cause: firstError });
   }
@@ -182,6 +192,7 @@ export class SessionCoordinator {
         if (this.#disposed || generation !== this.#generation) return;
         if (identity === null) {
           this.#publish(signedOut);
+          this.diagnostics.record({ operation: 'sessionTransition', outcome: 'succeeded' });
           return;
         }
         const handle = new SessionHandle(new SessionKey(identity, generation, this.#owner));
@@ -225,19 +236,21 @@ export class SessionCoordinator {
     ++this.#generation;
     if (this.#current) controls.get(this.#current)?.revoke();
     this.#publish(closed);
-    return (this.#disposing = this.#finishDisposal());
+    const disposing = this.#finishDisposal().then(undefined, (error) => {
+      // Allow callers to retry dispose() if a cleanup hook threw.
+      if (this.#disposing === disposing) this.#disposing = null;
+      throw error;
+    });
+    return (this.#disposing = disposing);
   }
 
   async #finishDisposal(): Promise<void> {
     await this.#tail;
-    try {
-      if (this.#current) await controls.get(this.#current)?.close();
-      this.#current = null;
-    } finally {
-      this.#listeners.clear();
-      const done = [...this.#doneCallbacks];
-      this.#doneCallbacks.clear();
-      for (const callback of done) callback();
-    }
+    if (this.#current) await controls.get(this.#current)?.close();
+    this.#current = null;
+    this.#listeners.clear();
+    const done = [...this.#doneCallbacks];
+    this.#doneCallbacks.clear();
+    for (const callback of done) callback();
   }
 }

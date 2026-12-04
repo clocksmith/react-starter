@@ -48,7 +48,9 @@ export function UiTheme({
   );
 }
 
+export type ContentAreaProps = { readonly children: ReactNode };
+
 /** Centres content in a readable column with the theme's inset. */
-export function ContentArea({ children }: { readonly children: ReactNode }) {
+export function ContentArea({ children }: ContentAreaProps) {
   return <div className="ui-content-area">{children}</div>;
 }

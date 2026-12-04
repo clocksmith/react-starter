@@ -37,6 +37,7 @@ export function TaskListScreen({
   const data = useTaskList(session);
   const refresh = () => void repository?.refreshList().catch(() => {});
   const tasks = data?.tasks.filter((resource) => resource.task) ?? [];
+  const listLoading = data ? data.loading || (!data.loaded && !data.failure) : true;
   return (
     <PageSurface title={Strings.tasks}>
       <SectionHeading
@@ -45,13 +46,16 @@ export function TaskListScreen({
         description={Strings.taskSubtitle}
       />
       {actions}
-      <SecondaryAction label={Strings.refresh} onPress={refresh} />
+      <SecondaryAction
+        label={Strings.refresh}
+        onPress={repository && !listLoading ? refresh : undefined}
+      />
       <AsyncContent
         loadingLabel={Strings.loading}
         emptyLabel={Strings.empty}
         retryLabel={Strings.retry}
-        // Before the repository has state for this session, the list is still on its way.
-        loading={data?.loading ?? true}
+        // Before the first list response arrives, keep the progress indicator up cleanly.
+        loading={listLoading}
         errorMessage={data?.failure ? failureMessage(data.failure) : undefined}
         onRetry={refresh}
         content={
@@ -91,6 +95,7 @@ export function TaskDetailScreen({
   const repository = useTaskRepository();
   const data = useTask(session, taskId);
   const refresh = () => void repository?.refresh(taskId).catch(() => {});
+  const detailLoading = data ? data.loading || (!data.task && !data.readFailure) : true;
 
   async function submit(note: string) {
     if (!repository || !session.isActive || !data) return;
@@ -106,17 +111,26 @@ export function TaskDetailScreen({
   return (
     <PageSurface title={Strings.taskDetail}>
       {actions}
-      <SecondaryAction label={Strings.refresh} onPress={refresh} />
+      <SecondaryAction
+        label={Strings.refresh}
+        onPress={repository && !detailLoading ? refresh : undefined}
+      />
       <AsyncContent
-        loadingLabel={Strings.loading}
-        emptyLabel={Strings.empty}
+        loadingLabel={Strings.detailLoading}
+        emptyLabel={Strings.detailEmpty}
         retryLabel={Strings.retry}
-        loading={data?.loading ?? true}
-        errorMessage={data?.failure ? failureMessage(data.failure) : undefined}
+        loading={detailLoading}
+        errorMessage={data?.readFailure ? failureMessage(data.readFailure) : undefined}
         onRetry={refresh}
         content={
           data?.task ? (
-            <TaskForm resource={data} submit={submit} rejectNext={rejectNext} loseNext={loseNext} />
+            <TaskForm
+              key={taskId}
+              resource={data}
+              submit={submit}
+              rejectNext={rejectNext}
+              loseNext={loseNext}
+            />
           ) : null
         }
       />
@@ -135,12 +149,14 @@ function TaskForm({
   readonly rejectNext?: (() => void) | undefined;
   readonly loseNext?: (() => void) | undefined;
 }) {
-  // The draft is local to this screen instance. An account switch remounts the screen, so a
-  // draft can never follow the user into another account.
+  // The draft is local to this screen instance and keyed per task/session so switching tasks or
+  // accounts can never leak unsent text.
   const [note, setNote] = useState('');
   const task = resource.task!;
+  const locked = resource.pending || resource.needsRetry;
+  const displayedNote = locked ? (resource.pendingNote ?? note) : note;
   const settled = task.completed && !resource.pending && !resource.needsRetry;
-  const canSubmit = note.trim() !== '' || resource.needsRetry;
+  const canSubmit = displayedNote.trim() !== '' || resource.needsRetry;
   return (
     <Section>
       <TaskStatus resource={resource} />
@@ -152,17 +168,18 @@ function TaskForm({
       ) : (
         <>
           <NoteInput
-            value={note}
+            value={displayedNote}
             onChange={setNote}
             label={Strings.note}
             hint={Strings.noteHint}
-            readOnly={resource.pending || resource.needsRetry}
+            readOnly={locked}
+            errorMessage={resource.failure ? failureMessage(resource.failure) : undefined}
           />
           <ActionButton
             label={resource.needsRetry ? Strings.retryCompletion : Strings.complete}
             pendingLabel={Strings.saving}
             pending={resource.pending}
-            onPress={canSubmit ? () => void submit(note) : undefined}
+            onPress={canSubmit ? () => void submit(displayedNote) : undefined}
           />
           {(rejectNext || loseNext) && (
             <>

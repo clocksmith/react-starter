@@ -23,13 +23,13 @@ export function StarterApp() {
   const state = useSessionState();
   return (
     <UiTheme seedColor={branding.seedColor} fontFamily={branding.fontFamily}>
-      <NoticeHost>
+      <NoticeHost key={state.session?.key.id ?? 'signed-out'}>
         <SessionGate
           state={state}
           signedOut={() => <SignIn />}
           transitioning={() => (
             <PageSurface title={Strings.title}>
-              <BodyCopy>{Strings.switching}</BodyCopy>
+              <BodyCopy live>{Strings.switching}</BodyCopy>
             </PageSurface>
           )}
           failure={() => <SignIn failed />}
@@ -113,7 +113,9 @@ function SignIn({ failed = false }: { readonly failed?: boolean }) {
       <SectionHeading title={Strings.welcome} description={Strings.welcomeDetail} />
       <ContentCard>
         <SectionHeading title={Strings.chooseAccount} />
-        <BodyCopy>{failed ? Strings.sessionFailure : Strings.demo}</BodyCopy>
+        <BodyCopy tone={failed ? 'error' : 'default'} live={failed}>
+          {failed ? Strings.sessionFailure : Strings.demo}
+        </BodyCopy>
         <ActionButton
           label={Strings.accountA}
           pendingLabel={Strings.switching}
