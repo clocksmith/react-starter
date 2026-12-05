@@ -275,6 +275,11 @@ describe('checkArchitecture', () => {
   it('rejects files it cannot classify or resolve', () => {
     const stray = 'example/src/misc/helper.ts';
     expect(rulesFor({ [stray]: `export const x = 1;\n` }, stray)).toEqual(['unclassified']);
+    const strayMessage = violationsFor({ [stray]: `export const x = 1;\n` }, stray)[0].message;
+    for (const layer of ['domain', 'presentation', 'controls', 'services', 'composition'])
+      expect(strayMessage).toContain(`\n    ${layer}`);
+    expect(strayMessage).toContain('example/src/features/*/domain/');
+    expect(strayMessage).toContain('example/src/main.tsx');
     expect(
       rulesFor(
         {
@@ -343,6 +348,329 @@ describe('checkArchitecture', () => {
     expect(
       rulesFor({ 'package.json': JSON.stringify({ workspaces: ['packages/core', 'example'] }) }),
     ).toEqual(['workspaces']);
+  });
+});
+
+const violationsFor = (changes, file) =>
+  checkArchitecture({ root: tree(changes), policy }).filter(
+    (violation) => !file || violation.file === file,
+  );
+
+describe('services layer and plain JavaScript sources', () => {
+  const service = 'example/src/services/inbox-service.js';
+  const serviceSource = `const KEY = 'inbox';\nexport function createInboxService() {\n  return { list: async () => JSON.parse(localStorage.getItem(KEY) ?? '[]'), ping: () => fetch('/ping') };\n}\n`;
+  const serviceTypes = `import type { FailureKind } from '@react-starter/core';\nexport interface InboxService {\n  list(): Promise<string[]>;\n  failure?: FailureKind;\n}\nexport const VERSION: number;\nexport declare function createInboxService(): InboxService;\n`;
+  const supplied = {
+    [service]: serviceSource,
+    'example/src/services/inbox-service.d.ts': serviceTypes,
+  };
+  const infrastructure = 'example/src/features/tasks/infrastructure/api.ts';
+  const app = 'example/src/app/App.tsx';
+
+  it('accepts a supplied .js service with a .d.ts beside it, used by the layers allowed to', () => {
+    expect(
+      violationsFor({
+        ...supplied,
+        'example/src/services/clock.mjs': `export const now = () => Date.now();\n`,
+        'example/src/services/adapter.ts': `import { createInboxService } from './inbox-service.js';\nimport { now } from './clock.mjs';\nexport const inbox = () => ({ service: createInboxService(), at: now(), where: location.href });\n`,
+        [infrastructure]: `import { createInboxService } from '../../../services/inbox-service.js';\nexport const load = () => createInboxService().list();\n`,
+        [presentation]: `import { Box } from '@react-starter/ui';\nimport type { InboxService } from '../../../services/inbox-service.js';\nexport const Screen = ({ service }: { service: InboxService }) => <Box>{String(service.failure)}</Box>;\n`,
+        [app]: `import { createInboxService } from '../services/inbox-service.js';\nimport { Screen } from '../features/tasks/presentation/Screen';\nexport const App = () => <Screen service={createInboxService()} />;\n`,
+      }),
+    ).toEqual([]);
+  });
+
+  it('still rejects a service file outside the services folder, and says where it belongs', () => {
+    const stray = 'example/src/sim/inbox-service.js';
+    const found = violationsFor({
+      [stray]: serviceSource,
+      'example/src/sim/inbox-service.d.ts': serviceTypes,
+      [app]: `import { createInboxService } from '../sim/inbox-service.js';\nexport const App = () => createInboxService();\n`,
+    });
+    expect(found.map((violation) => [violation.file, violation.rule])).toEqual([
+      ['example/src/sim/inbox-service.d.ts', 'unclassified'],
+      [stray, 'unclassified'],
+    ]);
+    for (const violation of found) {
+      expect(violation.message).toContain('services');
+      expect(violation.message).toContain('example/src/services/');
+      expect(violation.message).toContain('example/src/features/*/controls/');
+      expect(violation.message).not.toContain('packages/core/src/');
+    }
+  });
+
+  it('keeps services away from layers that may not use them, and services away from the app', () => {
+    expect(
+      rulesFor(
+        {
+          ...supplied,
+          [domain]: `import { createInboxService } from '../../../services/inbox-service.js';\nexport type Task = { id: string; s: typeof createInboxService };\n`,
+        },
+        domain,
+      ),
+    ).toEqual(['layer']);
+    const useCase = 'example/src/features/tasks/application/sync.ts';
+    expect(
+      rulesFor(
+        {
+          ...supplied,
+          [useCase]: `import { createInboxService } from '../../../services/inbox-service.js';\nexport const sync = () => createInboxService();\n`,
+        },
+        useCase,
+      ),
+    ).toEqual(['layer']);
+    const control = 'example/src/controls/Inbox.tsx';
+    expect(
+      rulesFor(
+        {
+          ...supplied,
+          [control]: `import { createInboxService } from '../services/inbox-service.js';\nexport const Inbox = () => <p>{typeof createInboxService}</p>;\n`,
+        },
+        control,
+      ),
+    ).toEqual(['layer']);
+    for (const [source, expected] of [
+      [`import { Box } from '@react-starter/ui';\nexport const box = Box;\n`, 'layer'],
+      [
+        `import { load } from '../features/tasks/infrastructure/api';\nexport const again = load;\n`,
+        'layer',
+      ],
+      [`export { seed } from '../design_system/branding';\n`, 'layer'],
+      [`import { useState } from 'react';\nexport const hook = useState;\n`, 'external-package'],
+      [`import leftPad from 'left-pad';\nexport const pad = leftPad;\n`, 'external-package'],
+    ]) {
+      expect(rulesFor({ [service]: source }, service), source).toEqual([expected]);
+    }
+    // A service may not render markup, even though plain JavaScript with JSX is read.
+    expect(rulesFor({ [service]: `export const view = () => <div />;\n` }, service)).toEqual([
+      'markup',
+    ]);
+  });
+
+  it('applies every rule to .js, .mjs and .d.ts files instead of skipping them', () => {
+    const script = 'example/src/features/tasks/domain/legacy.js';
+    expect(
+      rulesFor({ [script]: `export const save = () => localStorage.setItem('a', 'b');\n` }, script),
+    ).toEqual(['platform']);
+    const module = 'example/src/features/tasks/domain/legacy.mjs';
+    expect(
+      rulesFor({ [module]: `export { load } from '../infrastructure/api.ts';\n` }, module),
+    ).toEqual(['layer']);
+    const types = 'example/src/features/tasks/domain/legacy.d.ts';
+    expect(
+      rulesFor(
+        {
+          [types]: `import type { load } from '../infrastructure/api';\nexport const loader: typeof load;\n`,
+        },
+        types,
+      ),
+    ).toEqual(['layer']);
+    expect(rulesFor({ [service]: `export const = ;\n` }, service)).toEqual(['parse']);
+    // TypeScript syntax in a .js file is a parse error, not something read as TypeScript.
+    expect(rulesFor({ [service]: `export const a: number = 1;\n` }, service)).toEqual(['parse']);
+    // A missing initializer is valid only in a declaration file.
+    expect(
+      rulesFor(
+        { [domain]: `export type Task = { id: string };\nexport const a: number;\n` },
+        domain,
+      ),
+    ).toEqual(['parse']);
+  });
+
+  it('reads generic arrow functions in .ts sources and JSX in .tsx sources', () => {
+    expect(
+      rulesFor(
+        {
+          [domain]: `export type Task = { id: string };\nexport const same = <T>(value: T) => value;\n`,
+        },
+        domain,
+      ),
+    ).toEqual([]);
+    expect(
+      rulesFor(
+        {
+          [presentation]: `import { Box } from '@react-starter/ui';\nexport const same = <T,>(value: T) => value;\nexport const Screen = () => <Box>{same('a')}</Box>;\n`,
+        },
+        presentation,
+      ),
+    ).toEqual([]);
+  });
+
+  it('rejects an import of a file kind it does not check', () => {
+    const found = violationsFor(
+      {
+        'example/src/services/data.json': `{}\n`,
+        [service]: `import data from './data.json';\nexport const all = data;\n`,
+      },
+      service,
+    );
+    expect(found.map((violation) => violation.rule)).toEqual(['unclassified']);
+    expect(found[0].message).toContain('.mjs');
+  });
+});
+
+describe('controls layer', () => {
+  const shared = 'example/src/controls/ThreadRow.tsx';
+  const owned = 'example/src/features/tasks/controls/TaskRow.tsx';
+  const control = `import type { ReactNode } from 'react';\nimport { Box } from '@react-starter/ui';\nimport './thread-row.css';\nexport function ThreadRow({ title }: { title: ReactNode }) {\n  return (\n    <li className="thread-row" style={{ margin: 0 }}>\n      <Box>{title}</Box>\n    </li>\n  );\n}\n`;
+  const controls = {
+    [shared]: control,
+    'example/src/controls/thread-row.css': `.thread-row { display: grid; }\n`,
+    [owned]: `import * as React from 'react';\nimport { ThreadRow } from '../../../controls/ThreadRow';\nimport './task-row.css';\nexport const TaskRow = ({ title }: { title: string }) => (\n  <ThreadRow title={React.createElement('b', null, title)} />\n);\n`,
+    'example/src/features/tasks/controls/task-row.css': `.task-row { gap: 4px; }\n`,
+  };
+  const app = 'example/src/app/App.tsx';
+
+  it('lets app-owned controls render markup, use all of React and own stylesheets', () => {
+    expect(
+      violationsFor({
+        ...controls,
+        [presentation]: `import { Box } from '@react-starter/ui';\nimport { ThreadRow } from '../../../controls/ThreadRow';\nimport { TaskRow } from '../controls/TaskRow';\nexport const Screen = () => (\n  <Box>\n    <ThreadRow title="a" />\n    <TaskRow title="b" />\n  </Box>\n);\n`,
+        [app]: `import { ThreadRow } from '../controls/ThreadRow';\nimport '../controls/thread-row.css';\nexport const App = () => <ThreadRow title="a" />;\n`,
+      }),
+    ).toEqual([]);
+  });
+
+  it('does not make screens or the app root a place for markup or raw React', () => {
+    for (const file of [presentation, app]) {
+      expect(
+        rulesFor({ ...controls, [file]: `export const Bad = () => <div>raw</div>;\n` }, file),
+        file,
+      ).toEqual(['markup']);
+      expect(
+        rulesFor(
+          {
+            ...controls,
+            [file]: `import { ThreadRow } from '${file === app ? '../controls/ThreadRow' : '../../../controls/ThreadRow'}';\nexport const Bad = () => <ThreadRow title="a" className="x" />;\n`,
+          },
+          file,
+        ),
+        file,
+      ).toEqual(['markup']);
+      expect(
+        rulesFor(
+          {
+            ...controls,
+            [file]: `import { createElement } from 'react';\nexport const Bad = () => createElement('div');\n`,
+          },
+          file,
+        ),
+        file,
+      ).toEqual(['react-symbol']);
+    }
+  });
+
+  it('keeps controls to react, ui and controls, and out of the layers below the screen', () => {
+    for (const source of [
+      `import type { Task } from '../domain/task';\nexport type Row = Task;\n`,
+      `import { load } from '../infrastructure/api';\nexport const row = load;\n`,
+      `import { label } from '../../../l10n/strings';\nexport const row = label;\n`,
+      `import type { FailureKind } from '@react-starter/core';\nexport type Row = FailureKind;\n`,
+      `import { Screen } from '../presentation/Screen';\nexport const row = Screen;\n`,
+    ]) {
+      expect(rulesFor({ [owned]: source }, owned), source).toEqual(['layer']);
+    }
+    expect(
+      rulesFor(
+        {
+          [owned]: `import { createRoot } from 'react-dom/client';\nexport const row = createRoot;\n`,
+        },
+        owned,
+      ),
+    ).toEqual(['external-package']);
+    for (const file of [
+      domain,
+      'example/src/features/tasks/infrastructure/api.ts',
+      'example/src/features/tasks/application/sync.ts',
+      'example/src/l10n/strings.ts',
+    ]) {
+      const source = `import { ThreadRow } from '${file.includes('/features/') ? '../../../controls/ThreadRow' : '../controls/ThreadRow'}';\nexport type Task = { id: string };\nexport const load = ThreadRow;\nexport const label = ThreadRow;\n`;
+      expect(rulesFor({ ...controls, [file]: source }, file), file).toEqual(['layer']);
+    }
+    const billing = 'example/src/features/billing/presentation/Invoice.tsx';
+    expect(
+      rulesFor(
+        {
+          ...controls,
+          [billing]: `import { TaskRow } from '../../tasks/controls/TaskRow';\nexport const Invoice = TaskRow;\n`,
+        },
+        billing,
+      ),
+    ).toEqual(['cross-feature']);
+  });
+
+  it('keeps stylesheets inside ui and controls folders', () => {
+    for (const sheet of [
+      'example/src/app/app.css',
+      'example/src/features/tasks/presentation/screen.css',
+      'example/src/features/tasks/controls.css',
+      'example/src/services/service.css',
+      'packages/core/src/core.css',
+    ]) {
+      const found = violationsFor({ [sheet]: `.x { color: red; }\n` });
+      expect(
+        found.map((violation) => [violation.file, violation.rule]),
+        sheet,
+      ).toEqual([[sheet, 'style-ownership']]);
+      expect(found[0].message).toContain('example/src/features/*/controls');
+    }
+    // A stylesheet outside the checked roots cannot be pulled in by path either.
+    expect(
+      rulesFor(
+        {
+          'example/loose.css': `.x { color: red; }\n`,
+          [shared]: `import '../../loose.css';\nexport const x = 1;\n`,
+        },
+        shared,
+      ),
+    ).toEqual(['style-ownership']);
+    // A control's stylesheet follows the control's layer rule.
+    expect(
+      rulesFor(
+        {
+          ...controls,
+          [domain]: `import '../../../controls/thread-row.css';\nexport type Task = { id: string };\n`,
+        },
+        domain,
+      ),
+    ).toEqual(['layer']);
+    expect(
+      rulesFor(
+        {
+          ...controls,
+          'example/src/features/billing/controls/Bill.tsx': `import '../../tasks/controls/task-row.css';\nexport const x = 1;\n`,
+        },
+        'example/src/features/billing/controls/Bill.tsx',
+      ),
+    ).toEqual(['cross-feature']);
+  });
+
+  it('keeps page-wide globals out of ui and controls, and says what to use instead', () => {
+    for (const file of [shared, 'packages/ui/src/index.tsx']) {
+      const found = violationsFor(
+        {
+          [file]: `export const Box = () => null;\nexport const active = () => [document.activeElement, window.innerWidth, navigator.onLine];\n`,
+        },
+        file,
+      );
+      expect(found.map((violation) => violation.rule)).toEqual([
+        'platform',
+        'platform',
+        'platform',
+      ]);
+      const byName = (name) => found.find((v) => v.message.includes(`global "${name}"`)).message;
+      expect(byName('document')).toContain('ownerDocument');
+      expect(byName('document')).toContain('getRootNode()');
+      expect(byName('window')).toContain('ownerDocument.defaultView');
+      expect(byName('navigator')).not.toContain('ownerDocument');
+    }
+    // Layers that render no markup get the plain message.
+    const plain = violationsFor({ [domain]: `export const t = () => document.title;\n` }, domain);
+    expect(plain.map((violation) => violation.message)).toEqual([
+      'domain may not use the platform global "document".',
+    ]);
+    const viaElement = `export const active = (node: Element) => [node.ownerDocument.activeElement, node.getRootNode()];\n`;
+    expect(rulesFor({ [shared]: viaElement }, shared)).toEqual([]);
   });
 });
 

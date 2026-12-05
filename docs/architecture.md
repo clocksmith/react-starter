@@ -12,9 +12,11 @@ own adapters and real-browser evidence; they are not implied by the starter's te
 | Application, when needed | `example/src/features/*/application/`, `example/src/application/`       | Business operations over domain contracts, never concrete adapters                         |
 | Infrastructure           | `example/src/features/*/infrastructure/`                                | API adapters, persistence, repository reconciliation. No React                             |
 | Presentation             | `example/src/features/*/presentation/`                                  | Hooks that project repository state, local drafts, and screens composed from ui components |
+| Services                 | `example/src/services/`                                                 | Service clients and modules supplied to the app, plain JS or TS; used as given             |
+| App components           | `example/src/controls/`, `example/src/features/*/controls/`             | Components only this app needs, with their own stylesheets                                 |
 | Composition              | `example/src/app/`, `example/src/main.tsx`, `example/src/vite-env.d.ts` | Service creation, context providers, the session gate, navigation, bootstrap               |
 | Design system            | `packages/ui/`, `example/src/design_system/`                            | Visual components, layout, tokens, interaction and accessibility; app branding             |
-| Shared domain utilities  | `packages/core/`                                                        | Sessions, failures, diagnostics                                                            |
+| Shared domain utilities  | `packages/core/`                                                        | Sessions, failures, diagnostics, store, load-then-follow, undo history                     |
 | Localization             | `example/src/l10n/`                                                     | Labels and safe failure-to-text mapping                                                    |
 
 The task flow needs no application layer today: presentation calls the repository contract and
@@ -91,7 +93,7 @@ React may mount, unmount and mount again in development and an object created du
 would be closed while still in use.
 
 **External state.** The coordinator and the repository expose `subscribe`/`watch` and a snapshot.
-Components read them with `useSyncExternalStore`. A snapshot is the same object until the state
+New state lives in a `createStore` and components read slices with `useStoreSelector`; `useOwned` owns per-mount objects and `followAfterLoad` orders a snapshot and its events. The session and task state shown here predate those helpers: components read them with `useSyncExternalStore`. A snapshot is the same object until the state
 it describes changes; returning a fresh object each time would re-render without end.
 
 **Writes.** A completion is optimistic and carries an operation id and the server's precondition

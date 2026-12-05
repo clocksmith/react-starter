@@ -6,12 +6,12 @@ entries. State and lifecycle rely on React's built-in hooks rather than an exter
 The project targets Node **22**, React **19** and TypeScript in strict mode. `.nvmrc` records the
 Node pin; `package-lock.json` records dependency resolution.
 
-| Location        | Owns                                                                                                                    |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `packages/core` | Framework-free session lifecycle, revocable session handles, typed failures, safe diagnostics                           |
-| `packages/ui`   | Theme tokens, layout, accessible controls, loading/error surfaces and interaction states                                |
-| `example`       | App bootstrap, context composition, task models, repository reconciliation, synthetic backend, navigation, local drafts |
-| `tool`          | Formatting, type checks, boundary checks, tests, independent consumer verification                                      |
+| Location        | Owns                                                                                                                                                    |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/core` | Framework-free session lifecycle, revocable session handles, typed failures, safe diagnostics, `createStore`, `followAfterLoad`, `createHistory`        |
+| `packages/ui`   | Theme tokens, layout, accessible controls ([list](packages/ui/README.md)), store hooks (`useStoreSelector`, `useOwned`, `useLatest`, `useFollowBottom`) |
+| `example`       | App bootstrap, context composition, task models, repository reconciliation, synthetic backend, navigation, local drafts                                 |
+| `tool`          | Formatting, type checks, boundary checks, tests, independent consumer verification                                                                      |
 
 Neither package depends on a state or query library, and `core` does not depend on React. The
 example uses built-in React hooks (`useContext`, `useEffect`, `useState`, `useSyncExternalStore`)

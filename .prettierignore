@@ -1,3 +1,25 @@
+# The one list of what this starter formats. `npm run format`, `npm run format:check` and
+# tool/check.sh all run prettier over "." and read this file, so they cannot drift apart.
+#
+# Everything at the repository root is ignored unless it is named below. A brief, a change
+# request or any other file dropped at the root is therefore never formatted or checked.
+/*
+!/packages
+!/example
+!/tool
+!/docs
+!/.github
+!/README.md
+!/AGENTS.md
+!/package.json
+!/tsconfig*.json
+!/vitest.config.ts
+!/.prettierrc.json
+
+# Service modules handed to the app are used as given, never reformatted.
+example/src/services
+
+# Generated output inside the folders above.
 node_modules
 dist
 coverage
