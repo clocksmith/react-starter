@@ -192,11 +192,23 @@ describe('checkArchitecture', () => {
       }),
     ).toEqual(['platform']);
     // A property or a local binding with the same name is not the global.
-    const local = `export type Task = { id: string; document: string };\nexport const read = (history: string[]) => {\n  const location = history.at(-1);\n  return { location, window: 1, text: ({} as { document: string }).document };\n};\n`;
+    const local = `export type Task = { id: string; document: string };\nexport const read = (history: string[]) => {\n  const location = history.at(-1);\n  const self = { postMessage: () => {} };\n  self.postMessage();\n  return { location, window: 1, text: ({} as { document: string }).document };\n};\n`;
     expect(rulesFor({ [domain]: local }, domain)).toEqual([]);
+
+    // Parameter shadowing in one function must not mask global platform usage elsewhere in the file.
+    const shadowed = `export const safe = (document: string) => document;\nexport const leak = () => document.title;\n`;
+    expect(rulesFor({ [presentation]: shadowed }, presentation)).toEqual(['platform']);
+
+    // globalThis and unbound self must be rejected.
+    expect(
+      rulesFor({ [presentation]: `export const g = () => globalThis.document;\n` }, presentation),
+    ).toEqual(['platform']);
+    expect(
+      rulesFor({ [domain]: `export const s = () => self.postMessage('hi');\n` }, domain),
+    ).toEqual(['platform']);
   });
 
-  it('restricts which React symbols presentation may import', () => {
+  it('restricts which React symbols presentation may import across every syntax form', () => {
     expect(
       rulesFor(
         {
@@ -221,6 +233,43 @@ describe('checkArchitecture', () => {
         presentation,
       ),
     ).toEqual(['react-symbol']);
+    expect(
+      rulesFor(
+        {
+          [presentation]: `export const loadReact = () => import('react');\n`,
+        },
+        presentation,
+      ),
+    ).toEqual(['react-symbol']);
+    expect(
+      rulesFor(
+        {
+          [presentation]: `export * from 'react';\n`,
+        },
+        presentation,
+      ),
+    ).toEqual(['react-symbol']);
+    expect(
+      rulesFor(
+        {
+          [presentation]: `export type C = import('react').createElement;\n`,
+        },
+        presentation,
+      ),
+    ).toEqual(['react-symbol']);
+  });
+
+  it('enforces style ownership in packages/ui/styles.css rather than HTML or app sources', () => {
+    expect(
+      rulesFor({
+        'example/index.html': `<!doctype html><html><head><style>body{margin:0}</style></head><body></body></html>`,
+      }),
+    ).toEqual(['style-ownership']);
+    expect(
+      rulesFor({
+        'example/src/features/tasks/presentation/extra.css': `.x { color: red; }\n`,
+      }),
+    ).toEqual(['style-ownership']);
   });
 
   it('rejects files it cannot classify or resolve', () => {

@@ -118,8 +118,14 @@
     "XMLHttpRequest",
     "WebSocket",
     "EventSource",
+    "Worker",
+    "BroadcastChannel",
     "crypto",
+    "globalThis",
+    "self",
     "process"
   ],
-  "markupAttributes": ["className", "style", "dangerouslySetInnerHTML"]
+  "markupAttributes": ["className", "style", "dangerouslySetInnerHTML"],
+  "htmlEntry": "example/index.html",
+  "styleRoots": ["packages/ui"]
 }

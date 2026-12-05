@@ -49,10 +49,14 @@ file under the source roots and checks each import, re-export, dynamic import, `
 - dependency cycles between files;
 - source symlinks, which are rejected and not followed;
 - HTML elements, `className`, `style` or `dangerouslySetInnerHTML` outside the ui package, so
-  feature code supplies content and never layout values;
-- platform globals (`window`, `document`, `fetch`, storage, `crypto` and others) outside
-  infrastructure and composition;
-- React imports beyond hooks and types in presentation, so markup cannot be built by hand there;
+  feature code supplies content and never layout values, plus `.css` files in app source roots or
+  `<style>` / inline `style=` attributes in `example/index.html` (`packages/ui/styles.css` owns styles);
+- platform globals (`window`, `document`, `globalThis`, unbound `self`, `fetch`, storage, `Worker`,
+  `BroadcastChannel`, `crypto` and others) outside infrastructure and composition, checked with
+  lexical scope tracking so parameter shadowing cannot mask globals elsewhere in a file;
+- React imports beyond hooks and types in presentation across all syntax forms (static, namespace,
+  default, dynamic `import()`, `require`, re-exports and `import()` types), so markup cannot be
+  built by hand there;
 - package manifests that drift from the policy: dependencies, peer dependencies, public entries
   and the workspace list.
 
