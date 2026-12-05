@@ -18,6 +18,7 @@
     "boundaries": "node tool/check_boundaries.mjs",
     "test": "vitest run",
     "verify:consumer": "node tool/verify_consumer.mjs",
+    "smoke:browser": "node tool/smoke_browser.mjs",
     "check": "bash tool/check.sh",
     "dev": "npm run build && npm run dev --workspace example"
   },

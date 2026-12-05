@@ -12,4 +12,5 @@ node tool/check_boundaries.mjs
 npx vitest run
 node tool/verify_consumer.mjs
 npm run build --workspace example
+node tool/smoke_browser.mjs
 echo "All checks passed."

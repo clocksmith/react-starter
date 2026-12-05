@@ -1,5 +1,9 @@
 /* @react-starter/ui: tokens and component styles. Import once, at the app root. */
 
+body {
+  margin: 0;
+}
+
 .ui-theme {
   --ui-seed: #315b54;
   --ui-gap: 1rem;
