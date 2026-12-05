@@ -11,9 +11,32 @@ import { fileURLToPath } from 'node:url';
 
 const posix = (path) => path.split(sep).join('/');
 
-function listSourceFiles(root, sourceRoot, extensions, violations, styleRoots = []) {
+/** Turns a layer path pattern such as "^example/src/features/[^/]+/domain/" into a readable path. */
+const readablePath = (pattern) =>
+  pattern.replace(/^\^/, '').replace(/\$$/, '').replaceAll('[^/]+', '*').replaceAll('\\.', '.');
+
+/** A style root is a folder path; "*" stands for exactly one folder name. */
+function styleRootMatcher(styleRoots) {
+  const patterns = styleRoots.map((styleRoot) => {
+    const body = styleRoot
+      .split('*')
+      .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
+      .join('[^/]+');
+    return new RegExp(`^${body}/`);
+  });
+  return (file) => patterns.some((pattern) => pattern.test(file));
+}
+
+function listSourceFiles(
+  root,
+  sourceRoot,
+  extensions,
+  violations,
+  styleRoots = [],
+  styleFiles = [],
+) {
   const files = [];
-  const allowCss = styleRoots.some((sr) => sourceRoot === sr || sourceRoot.startsWith(`${sr}/`));
+  const ownsStyles = styleRootMatcher(styleRoots);
   const walk = (dir) => {
     for (const name of readdirSync(dir).sort()) {
       const full = join(dir, name);
@@ -27,13 +50,14 @@ function listSourceFiles(root, sourceRoot, extensions, violations, styleRoots = 
         });
       } else if (info.isDirectory()) {
         walk(full);
-      } else if (name.endsWith('.css') && !allowCss) {
-        violations.push({
-          file: rel,
-          rule: 'style-ownership',
-          message:
-            'Stylesheets belong in packages/ui, not inside application feature or app sources.',
-        });
+      } else if (name.endsWith('.css')) {
+        if (ownsStyles(rel)) styleFiles.push(rel);
+        else
+          violations.push({
+            file: rel,
+            rule: 'style-ownership',
+            message: `A stylesheet may live only under: ${styleRoots.join(', ')}. Shared styles belong in packages/ui; styles for an app-owned control sit beside it in a controls folder.`,
+          });
       } else if (extensions.some((extension) => name.endsWith(extension))) {
         files.push(rel);
       }
@@ -163,14 +187,35 @@ function isDeclaredInScopes(name, scopes) {
   return false;
 }
 
+/**
+ * Parses TypeScript (.ts), TypeScript with JSX (.tsx), declaration files (.d.ts) and plain
+ * JavaScript (.js, .mjs). A .tsx file is read as JSX from the start. For the others JSX is tried
+ * only as a second attempt, because the JSX grammar rejects valid TypeScript such as the generic
+ * arrow function `<T>(value: T) => value`.
+ */
+function parseSource(code, file) {
+  const language = /\.d\.[cm]?ts$/.test(file)
+    ? [['typescript', { dts: true }]]
+    : /\.[cm]?js$/.test(file)
+      ? []
+      : ['typescript'];
+  const attempt = (plugins) =>
+    parse(code, { sourceType: 'module', sourceFilename: file, plugins, errorRecovery: false });
+  if (/\.[jt]sx$/.test(file)) return attempt([...language, 'jsx']);
+  try {
+    return attempt(language);
+  } catch (error) {
+    try {
+      return attempt([...language, 'jsx']);
+    } catch {
+      throw error;
+    }
+  }
+}
+
 /** Everything the policy cares about in one file. */
 export function inspectSource(code, file) {
-  const ast = parse(code, {
-    sourceType: 'module',
-    sourceFilename: file,
-    plugins: ['typescript', 'jsx'],
-    errorRecovery: false,
-  });
+  const ast = parseSource(code, file);
   const specifiers = [];
   const moduleReferences = [];
   const unresolvable = [];
@@ -518,13 +563,45 @@ function findCycle(graph) {
   return null;
 }
 
+/** The layers a file under the same source root could belong to, one per line. */
+function describeLayers(file, policy) {
+  const sourceRoot = policy.sourceRoots.find((candidate) => file.startsWith(`${candidate}/`));
+  const rows = Object.entries(policy.layers)
+    .map(([name, layer]) => ({
+      name,
+      paths: layer.paths.map(readablePath).filter((path) => path.startsWith(`${sourceRoot}/`)),
+      description: layer.description ?? '',
+    }))
+    .filter((row) => row.paths.length > 0);
+  const width = Math.max(...rows.map((row) => row.name.length));
+  return rows
+    .map(
+      (row) =>
+        `    ${row.name.padEnd(width)}  ${row.paths.join(' or ')}${row.description ? `  (${row.description})` : ''}`,
+    )
+    .join('\n');
+}
+
+/** What to do instead when a layer that renders markup reaches for a page-wide global. */
+function platformHint(name, layer) {
+  if (!layer.markup) return '';
+  if (name === 'document')
+    return ' Reach the document through an element you already hold (a ref or an event target): `element.ownerDocument`, or `element.getRootNode()` when shadow roots matter.';
+  if (name === 'window' || name === 'globalThis' || name === 'self')
+    return ' Reach the window through an element you already hold (a ref or an event target): `element.ownerDocument.defaultView`.';
+  return '';
+}
+
 /** Returns every violation of `policy` under `root`. An empty list means the tree conforms. */
 export function checkArchitecture({ root, policy }) {
   const violations = [];
+  const styleRoots = policy.styleRoots ?? [];
+  const styleFiles = [];
   const files = policy.sourceRoots.flatMap((sourceRoot) =>
-    listSourceFiles(root, sourceRoot, policy.extensions, violations, policy.styleRoots ?? []),
+    listSourceFiles(root, sourceRoot, policy.extensions, violations, styleRoots, styleFiles),
   );
   const fileSet = new Set(files);
+  const styleSet = new Set(styleFiles);
   const graph = new Map();
   const report = (file, rule, message) => violations.push({ file, rule, message });
 
@@ -547,7 +624,11 @@ export function checkArchitecture({ root, policy }) {
   for (const file of files) {
     const layerName = layerOf(file, policy);
     if (layerName === null) {
-      report(file, 'unclassified', 'File is under a checked root but belongs to no layer.');
+      report(
+        file,
+        'unclassified',
+        `File is under a checked root but belongs to no layer. Move it into the folder of the layer that fits:\n${describeLayers(file, policy)}`,
+      );
       continue;
     }
     if (Array.isArray(layerName)) {
@@ -589,15 +670,24 @@ export function checkArchitecture({ root, policy }) {
           );
           continue;
         }
-        if (!fileSet.has(target)) {
+        const isStyle = target.endsWith('.css');
+        if (isStyle && !styleSet.has(target)) {
           report(
             file,
-            'unclassified',
-            `"${specifier}" resolves to ${target}, which is outside the checked source roots.`,
+            'style-ownership',
+            `"${specifier}" resolves to ${target}. A stylesheet may live only under: ${styleRoots.join(', ')}.`,
           );
           continue;
         }
-        edges.add(target);
+        if (!isStyle && !fileSet.has(target)) {
+          report(
+            file,
+            'unclassified',
+            `"${specifier}" resolves to ${target}, which is not a checked source file. Checked files end in ${policy.extensions.join(', ')} and live under ${policy.sourceRoots.join(', ')}.`,
+          );
+          continue;
+        }
+        if (!isStyle) edges.add(target);
         const targetLayer = layerOf(target, policy);
         if (typeof targetLayer !== 'string') continue; // reported for that file itself
         if (!layer.dependsOn.includes(targetLayer)) {
@@ -678,7 +768,11 @@ export function checkArchitecture({ root, policy }) {
     if (!layer.platform) {
       for (const name of new Set(facts.unboundIdentifiers)) {
         if (policy.platformGlobals.includes(name)) {
-          report(file, 'platform', `${layerName} may not use the platform global "${name}".`);
+          report(
+            file,
+            'platform',
+            `${layerName} may not use the platform global "${name}".${platformHint(name, layer)}`,
+          );
         }
       }
     }

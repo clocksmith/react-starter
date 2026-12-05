@@ -340,3 +340,316 @@ body {
     transition: background-color 120ms ease;
   }
 }
+
+/* Text field, composer */
+
+.ui-label[data-hidden='true'] {
+  /* Out of sight, still the control's accessible name. */
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.ui-input {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--ui-outline);
+  border-radius: 0.5rem;
+  background: var(--ui-surface-raised);
+  color: inherit;
+  font: inherit;
+}
+
+.ui-input[aria-invalid='true'],
+.ui-textarea[aria-invalid='true'] {
+  border-color: var(--ui-error);
+}
+
+.ui-hint {
+  margin: 0;
+  color: var(--ui-text-muted);
+  font-size: 0.875rem;
+}
+
+.ui-hint:empty {
+  display: none;
+}
+
+.ui-composer > .ui-button {
+  align-self: flex-end;
+}
+
+/* Toggle group, status readout */
+
+.ui-toggle-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.ui-toggle {
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--ui-outline);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ui-toggle[aria-pressed='true'] {
+  border-color: var(--ui-primary);
+  background: var(--ui-highlight);
+  font-weight: 600;
+}
+
+.ui-status {
+  display: flex;
+  align-items: baseline;
+  gap: 0.375rem;
+  margin: 0;
+  color: var(--ui-text-muted);
+  font-size: 0.875rem;
+}
+
+.ui-status-value {
+  color: var(--ui-text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Selectable list */
+
+.ui-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ui-list-button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ui-list-button:hover {
+  background: var(--ui-surface-muted);
+}
+
+.ui-list-button[aria-current='true'] {
+  background: var(--ui-highlight);
+}
+
+.ui-list-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ui-list-label {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ui-list-detail {
+  overflow: hidden;
+  color: var(--ui-text-muted);
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-list-marker {
+  flex: none;
+  padding: 0.125rem 0.5rem;
+  border-radius: 0.5rem;
+  background: var(--ui-primary);
+  color: var(--ui-on-primary);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.ui-list-detail:empty,
+.ui-list-marker:empty {
+  display: none;
+}
+
+/* Log */
+
+.ui-log {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: 0;
+  padding: var(--ui-inset);
+  overflow-y: auto;
+}
+
+.ui-log-entry {
+  /* Flex children shrink by default; an entry must keep its height so the log scrolls. */
+  flex: none;
+  align-self: flex-start;
+  max-width: min(100%, 40rem);
+  padding: 0.625rem 0.875rem;
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface-muted);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.ui-log-entry[data-kind='outgoing'] {
+  align-self: flex-end;
+  background: var(--ui-highlight);
+}
+
+.ui-log-entry[aria-busy='true']::after {
+  content: ' …';
+  color: var(--ui-text-muted);
+}
+
+/* Grid */
+
+.ui-grid {
+  border-collapse: collapse;
+  background: var(--ui-surface-raised);
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-grid th,
+.ui-grid td {
+  min-width: 6rem;
+  height: 2.25rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--ui-outline);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.ui-grid th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: var(--ui-surface-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.ui-grid [data-align='end'] {
+  text-align: end;
+}
+
+.ui-grid td[aria-readonly='true'] {
+  background: var(--ui-surface);
+  color: var(--ui-text-muted);
+}
+
+.ui-grid td[aria-selected='true'] {
+  outline: 0.125rem solid var(--ui-primary);
+  outline-offset: -0.125rem;
+}
+
+.ui-grid-editor {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+}
+
+.ui-grid-editor[aria-invalid='true'] {
+  color: var(--ui-error);
+  text-decoration: underline wavy;
+}
+
+/* Split layout */
+
+.ui-split {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  min-width: 0;
+}
+
+.ui-split-header,
+.ui-split-footer {
+  flex: none;
+  min-width: 0;
+  padding: 0.75rem var(--ui-inset);
+  background: var(--ui-surface-raised);
+}
+
+.ui-split-header {
+  border-bottom: 1px solid var(--ui-outline);
+}
+
+.ui-split-footer {
+  border-top: 1px solid var(--ui-outline);
+}
+
+.ui-split-body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.ui-split-body:has(> .ui-split-side) {
+  grid-template-columns: minmax(12rem, 20rem) minmax(0, 1fr);
+}
+
+.ui-split-side,
+.ui-split-main {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.ui-split-side {
+  padding: 0.5rem;
+  border-inline-end: 1px solid var(--ui-outline);
+}
+
+.ui-split-main {
+  /* A log or grid inside fills the pane and scrolls within it. */
+  display: flex;
+  flex-direction: column;
+}
+
+.ui-split-main > .ui-log {
+  flex: 1;
+}
+
+@media (max-width: 40rem) {
+  .ui-split-body:has(> .ui-split-side) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: fit-content(40%) minmax(0, 1fr);
+  }
+
+  .ui-split-side {
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--ui-outline);
+  }
+}

@@ -1,6 +1,6 @@
 {
   "sourceRoots": ["packages/core/src", "packages/ui/src", "example/src"],
-  "extensions": [".ts", ".tsx"],
+  "extensions": [".ts", ".tsx", ".d.ts", ".js", ".mjs"],
   "workspaces": ["packages/core", "packages/ui", "example"],
   "workspacePackages": {
     "@react-starter/core": {
@@ -20,35 +20,50 @@
   },
   "layers": {
     "core": {
+      "description": "plain TypeScript shared by every app: sessions, typed failures, diagnostics",
       "paths": ["^packages/core/src/"],
       "dependsOn": ["core"],
       "packages": []
     },
     "ui": {
+      "description": "reusable React controls, layout and tokens that know nothing about one app",
       "paths": ["^packages/ui/src/"],
       "dependsOn": ["ui"],
       "packages": ["react"],
       "markup": true
     },
     "domain": {
+      "description": "a feature's models and rules; no platform, no React",
       "paths": ["^example/src/features/[^/]+/domain/"],
       "dependsOn": ["core", "domain"],
       "packages": []
     },
     "application": {
+      "description": "use cases over the domain; no platform, no React",
       "paths": ["^example/src/features/[^/]+/application/", "^example/src/application/"],
       "dependsOn": ["core", "domain", "application"],
       "packages": []
     },
     "infrastructure": {
+      "description": "a feature's repositories and API adapters; may use platform globals and services",
       "paths": ["^example/src/features/[^/]+/infrastructure/"],
-      "dependsOn": ["core", "domain", "infrastructure"],
+      "dependsOn": ["core", "domain", "infrastructure", "services"],
       "packages": [],
       "platform": true
     },
     "presentation": {
+      "description": "a feature's screens and hooks, composed from ui and controls; may not render markup itself",
       "paths": ["^example/src/features/[^/]+/presentation/"],
-      "dependsOn": ["core", "ui", "domain", "application", "presentation", "l10n"],
+      "dependsOn": [
+        "core",
+        "ui",
+        "domain",
+        "application",
+        "presentation",
+        "controls",
+        "services",
+        "l10n"
+      ],
       "packages": ["react"],
       "reactSymbols": [
         "createContext",
@@ -64,7 +79,22 @@
         "ReactNode"
       ]
     },
+    "controls": {
+      "description": "app-owned React controls and layouts that render markup and own their stylesheets; may import react, ui and controls only",
+      "paths": ["^example/src/controls/", "^example/src/features/[^/]+/controls/"],
+      "dependsOn": ["ui", "controls"],
+      "packages": ["react"],
+      "markup": true
+    },
+    "services": {
+      "description": "external service clients and adapters supplied to the app, plain JS or TS; may use platform globals; may import core and services only",
+      "paths": ["^example/src/services/"],
+      "dependsOn": ["core", "services"],
+      "packages": [],
+      "platform": true
+    },
     "composition": {
+      "description": "wires the app together: root, navigation, session gate, mount",
       "paths": ["^example/src/app/", "^example/src/main\\.tsx$", "^example/src/vite-env\\.d\\.ts$"],
       "dependsOn": [
         "core",
@@ -73,6 +103,8 @@
         "application",
         "infrastructure",
         "presentation",
+        "controls",
+        "services",
         "composition",
         "design",
         "l10n"
@@ -94,11 +126,13 @@
       ]
     },
     "design": {
+      "description": "the app's branding seed for ui tokens",
       "paths": ["^example/src/design_system/"],
       "dependsOn": ["ui", "design"],
       "packages": []
     },
     "l10n": {
+      "description": "user-facing strings",
       "paths": ["^example/src/l10n/"],
       "dependsOn": ["core", "l10n"],
       "packages": []
@@ -127,5 +161,5 @@
   ],
   "markupAttributes": ["className", "style", "dangerouslySetInnerHTML"],
   "htmlEntry": "example/index.html",
-  "styleRoots": ["packages/ui"]
+  "styleRoots": ["packages/ui", "example/src/controls", "example/src/features/*/controls"]
 }

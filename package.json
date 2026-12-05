@@ -19,7 +19,9 @@
     "test": "vitest run",
     "verify:consumer": "node tool/verify_consumer.mjs",
     "smoke:browser": "node tool/smoke_browser.mjs",
+    "smoke:selftest": "node tool/test/smoke_selftest.mjs",
     "check": "bash tool/check.sh",
+    "check:quick": "bash tool/check.sh --quick",
     "dev": "npm run build && npm run dev --workspace example"
   },
   "devDependencies": {
