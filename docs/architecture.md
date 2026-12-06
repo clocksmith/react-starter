@@ -107,12 +107,70 @@ treats as idempotent. A list fetched before a write cannot regress the result of
 nothing else. The serializer copies only those fields, so free text cannot be smuggled in. A
 failing sink never interrupts a user operation.
 
+## Requests in flight and a reloaded list
+
+Any screen that sends a request and also reloads its list from the server holds two kinds of
+fact: what the server last said, and what was asked and not yet answered. The usual fault is to
+keep them as two lists of items, add an item to a "pending" list when a request is sent, and
+then meet the same item again in the reloaded list. It is then shown or counted twice, or the
+pending copy is never removed, or it is removed for the wrong item. Keep them apart and join them
+by key:
+
+```ts
+// What the server last said, by id. Only server responses write here.
+const confirmed = new Map<string, Item>();
+// What was asked and not yet answered, by the id of the item it changes. Only sending a request
+// adds an entry, and only that request's own outcome or a server record that settles it removes it.
+const requests = new Map<string, Request>();
+
+// What the screen shows is computed from both on every read. It is never stored.
+function shown(): readonly ShownItem[] {
+  return [...confirmed.values()].map((item) => {
+    const request = requests.get(item.id);
+    return request
+      ? { ...applyRequest(item, request), pending: true }
+      : { ...item, pending: false };
+  });
+}
+```
+
+- **One entry per key.** An item appears once in `confirmed`, and a request points at its item by
+  the same id. There is no list of pending items: a pending item is a confirmed item that has a
+  request. If one item can have several requests, key `requests` by request id and store the item
+  id in each.
+- **Derive, do not copy.** The shown list, every count and every total are computed from
+  `confirmed` and `requests` together. Never add the length of one to the other, and never write
+  an optimistic value into `confirmed`. A rollback is then only "delete the request".
+- **A reloaded list replaces `confirmed` and nothing else.** It does not clear `requests`. After
+  it lands, check each request against the server record with the same id: if the record already
+  shows the request's result, the request is over; if it does not, the request stays and is still
+  applied on top; if the item is gone, end the request and tell the user.
+- **A list can be older than a request.** A list asked for before a request was sent, or before
+  it was answered, must not undo it. Compare a revision the server supplies, or count requests and
+  refuse membership from a list that started under an earlier count.
+- **A response ends its own request and only that one.** Find it by id, not by position and not
+  by "the last one sent". Success stores the returned record in `confirmed` and deletes the
+  request. A definite refusal deletes the request. A lost response keeps it, so the same operation
+  id can be sent again and the server can recognise the repeat.
+- **An item created here has no server id yet.** Give the request a client-made key, send it with
+  the request, and have the response or the reloaded list say which server id it became. Without
+  that the new item cannot be matched and will appear twice.
+
+`SessionTaskRepository` is the worked case: `#confirmed` and `#operations` are the two maps,
+`snapshot` computes what is shown, `#merge` is the check after a server record arrives, and
+`#mutationGeneration` guards an older list. The group "a reloaded list and a request that is not
+yet answered" in `example/test/taskRepository.test.ts` runs each order of arrival; write the same
+tests for a new feature before its screen. The example has no create or delete, so the last rule
+and "the item is gone" are not exercised there.
+
 ## Accessibility baseline
 
 Controls are native buttons and form fields with visible focus. Sizes are in `rem`, so the
 interface follows the user's text size. Loading uses a labelled progress element. Errors and
 notices appear in live regions that are present before any message, so they are announced
-without moving focus. Decorative marks are hidden from assistive technology. The component tests assert roles, names and keyboard operation; they do not replace testing with a
+without moving focus. When one page replaces another, `PageSurface` moves focus to the new page's
+title if the pressed control went away with the old page; an app that builds pages from
+`SplitLayout` must move focus itself. Decorative marks are hidden from assistive technology. The component tests assert roles, names and keyboard operation; they do not replace testing with a
 real screen reader.
 
 ## React hooks and query caches

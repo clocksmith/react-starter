@@ -22,12 +22,12 @@ file are the full reference.
 
 Hooks, in [hooks.ts](src/hooks.ts):
 
-| Hook                                        | What it does                                                                                                                                                                   |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `useStoreSelector(store, select, isEqual?)` | Reads one slice of a store (`createStore` from `@react-starter/core`). Renders again only when the slice changes. Pass `shallowEqual` when `select` builds an object or array. |
-| `useOwned(create, dispose)`                 | Owns one object per mount and disposes it on unmount, correctly under `StrictMode`. Returns `null` on the first render.                                                        |
-| `useLatest(value)`                          | A ref holding the newest value, for listeners registered once.                                                                                                                 |
-| `useFollowBottom(ref, deps)`                | Keeps a scroller at the bottom for a reader who is there; leaves a scrolled-up reader alone. `Log` already uses it.                                                            |
+| Hook                                        | What it does                                                                                                                                                                                     |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `useStoreSelector(store, select, isEqual?)` | Reads one slice of a store (`createStore` from `@react-starter/core`). Renders again only when the slice changes. Pass `shallowEqual` when `select` builds an object or array.                   |
+| `useOwned(create, dispose)`                 | Owns one object per mount and disposes it on unmount, correctly under `StrictMode`. Returns `null` on the first render. The object may be a function, such as the `stop` from `followAfterLoad`. |
+| `useLatest(value)`                          | A ref holding the newest value, for listeners registered once.                                                                                                                                   |
+| `useFollowBottom(ref, deps)`                | Keeps a scroller at the bottom for a reader who is there; leaves a scrolled-up reader alone. `Log` already uses it.                                                                              |
 
 Helpers, in [keys.ts](src/keys.ts): `isPrimaryModifier(event)` is Cmd on Apple platforms and Ctrl
 elsewhere; `isComposingKey(event)` is true for keys that belong to an IME composition. Both take
@@ -48,6 +48,8 @@ export function createInboxStore(service: InboxService) {
     load: () => service.loadThreads(),
     subscribe: (listener) => service.subscribe(listener),
     onSnapshot: (threads) => store.set((state) => withThreads(state, threads)),
+    // Without this a failed load leaves the screen on its empty state, with no message.
+    onError: (error) => store.set((state) => ({ ...state, loadFailure: failureKindOf(error) })),
     onEvent: (event) => {
       // Streamed text is an event, not new state: nothing renders for it.
       if (event.kind === 'token') tokens.forEach((listener) => listener(event));
@@ -111,6 +113,11 @@ Things to know:
   shortcut in `onKey`.
 - For one streaming `Log` entry use either `appendText` or a growing `entry.text`, not both at
   once. When the stream ends, put the full text in `entries`.
+- `PageSurface` moves focus to its title when it replaces a page whose pressed control is gone.
+  `SplitLayout` does not: when its main pane changes to a different page, focus the new heading or
+  first control from the screen.
+- Show `loadFailure` from the store with `AsyncContent` (`errorMessage`, `onRetry`); the sketch
+  above leaves that out for length.
 - To start over with a new store (another account, another document), change the `key` of the
   component that calls `useOwned`.
 

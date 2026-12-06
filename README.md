@@ -28,7 +28,10 @@ npm run dev            # build the packages, then serve the example
 
 `tool/check.sh` runs, in order: Prettier, the TypeScript build of all three workspaces, a type
 check of the tests, the architecture check, every test (including the checker's negative
-fixtures), the independent consumer, and a production build of the example.
+fixtures), the independent consumer, a production build of the example, the smoke tool's
+self-test, and the browser smoke of the built example. The last two need a Chromium; without one
+they print `SKIPPED:` and the gate says so, unless `CHROME_REQUIRED=1` makes that a failure.
+`npm run check:quick` stops after the tests.
 
 Run one part while working:
 

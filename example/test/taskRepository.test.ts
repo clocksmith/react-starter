@@ -186,6 +186,109 @@ describe('SessionTaskRepository', () => {
   });
 });
 
+/**
+ * The rules in docs/architecture.md, "Requests in flight and a reloaded list": server records and
+ * unanswered requests are kept apart, share one key, and are combined only when read.
+ */
+describe('SessionTaskRepository: a reloaded list and a request that is not yet answered', () => {
+  let coordinator: SessionCoordinator;
+  beforeEach(async () => {
+    coordinator = new SessionCoordinator();
+    await coordinator.activate({ accountId: 'A' });
+  });
+  afterEach(() => coordinator.dispose());
+
+  /** Every list and write response is released by hand, in the order the test chooses. */
+  function setup() {
+    const lists: ReturnType<typeof deferred<Task[]>>[] = [];
+    const writes: { resolve(task: Task): void; reject(error: unknown): void }[] = [];
+    const repo = new SessionTaskRepository({
+      session: coordinator.state.session!,
+      api: {
+        list: () => {
+          const response = deferred<Task[]>();
+          lists.push(response);
+          return response.promise;
+        },
+        read: async (id) => task({ id }),
+        complete: () => new Promise<Task>((resolve, reject) => writes.push({ resolve, reject })),
+      },
+      newOperationId: () => 'operation',
+    });
+    const reload = async (tasks: Task[]) => {
+      const done = repo.refreshList();
+      lists.at(-1)!.resolve(tasks);
+      await done;
+    };
+    return { repo, writes, reload };
+  }
+  const open = [task(), task({ id: '2' })];
+  const done = task({ revision: 8, versionToken: 'v8', completed: true, note: 'Done' });
+  const completedIds = (repo: SessionTaskRepository) =>
+    repo
+      .listSnapshot()
+      .tasks.filter((item) => item.task?.completed)
+      .map((item) => item.task!.id);
+
+  it('shows each item once with its request applied, whichever of the list and the response arrives first', async () => {
+    const { repo, writes, reload } = setup();
+    await reload(open);
+    const completing = repo.complete('1', 'Done');
+
+    // The whole list is reloaded while the request is in flight; the server has not applied it.
+    await reload(open);
+    let list = repo.listSnapshot();
+    expect(list.tasks.map((item) => item.task?.id)).toEqual(['1', '2']);
+    expect(list.tasks[0]).toMatchObject({ pending: true, task: { completed: true, note: 'Done' } });
+    expect(completedIds(repo)).toEqual(['1']);
+
+    // Reloaded again, and this time the server already shows the result. Still one item, once.
+    await reload([done, open[1]!]);
+    expect(completedIds(repo)).toEqual(['1']);
+    expect(repo.snapshot('1').pending).toBe(true);
+
+    // The response ends the request; nothing is left pending and nothing is counted twice.
+    writes[0]!.resolve(done);
+    await completing;
+    list = repo.listSnapshot();
+    expect(list.tasks.map((item) => item.task?.id)).toEqual(['1', '2']);
+    expect(list.tasks[0]).toMatchObject({ pending: false, needsRetry: false });
+    expect(list.tasks[0]!.pendingNote).toBeUndefined();
+    expect(completedIds(repo)).toEqual(['1']);
+  });
+
+  it('rolls back by dropping the request, with no copy of the item to repair', async () => {
+    const { repo, writes, reload } = setup();
+    await reload(open);
+    const completing = repo.complete('1', 'Done');
+    await reload(open);
+    writes[0]!.reject(new AppFailure('validation'));
+    await expect(completing).rejects.toMatchObject({ kind: 'validation' });
+    expect(completedIds(repo)).toEqual([]);
+    expect(repo.snapshot('1')).toMatchObject({ pending: false, needsRetry: false });
+  });
+
+  it('keeps an unanswered request through a reload that does not show it, and ends it on one that does', async () => {
+    const { repo, writes, reload } = setup();
+    await reload(open);
+    const completing = repo.complete('1', 'Done');
+    writes[0]!.reject(new AppFailure('unavailable'));
+    await expect(completing).rejects.toMatchObject({ kind: 'unavailable' });
+
+    // The outcome is unknown and the server does not show it: the request stays, unapplied.
+    await reload(open);
+    expect(repo.snapshot('1')).toMatchObject({ needsRetry: true, pendingNote: 'Done' });
+    expect(completedIds(repo)).toEqual([]);
+
+    // The server shows it: the request is over without being sent again.
+    await reload([done, open[1]!]);
+    expect(repo.snapshot('1')).toMatchObject({ needsRetry: false, task: { completed: true } });
+    expect(repo.snapshot('1').failure).toBeUndefined();
+    expect(completedIds(repo)).toEqual(['1']);
+    expect(writes).toHaveLength(1);
+  });
+});
+
 describe('MemoryTaskServer', () => {
   it('isolates failure injection and idempotency by account', async () => {
     const server = new MemoryTaskServer({ latencyMs: 0 });

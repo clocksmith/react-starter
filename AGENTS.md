@@ -70,6 +70,18 @@ From state to screen:
 - Listeners on `document` or `window` read the newest props through `useLatest`, and every effect
   that subscribes returns its cleanup.
 - After every `await`, ignore a response that is no longer the latest one asked for.
+- When a screen sends requests and also reloads its list, keep server records in one map by id
+  and unanswered requests in another that points at the same ids. Compute what is shown, and
+  every count, from both; never keep a second list of pending items or add two lengths. A
+  reloaded list replaces the server records only, and each request ends on its own response or
+  when the server record shows its result. Follow
+  [requests in flight and a reloaded list](docs/architecture.md#requests-in-flight-and-a-reloaded-list)
+  and test each order of arrival in plain TypeScript before building the screen.
+- `useOwned` and `followAfterLoad` cover lifetime, not failure: give `followAfterLoad` an
+  `onError` that stores the failure, and show it with `AsyncContent`.
+- Pressing a control that replaces the page removes that control, and focus falls to the
+  document. `PageSurface` moves focus to the new title; with any other page frame, move focus to
+  the new page's heading or first control yourself, and check it in the browser smoke steps.
 - `createHistory` in `core` keeps undo and redo order; a step can be a group of edits.
 
 ## Validation
