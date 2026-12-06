@@ -70,13 +70,16 @@ export function useLatest<T>(value: T): RefObject<T> {
  * makes it correct under StrictMode, where React mounts, unmounts and mounts again: the first
  * object is disposed and the second is the one returned. Render a loading state, or nothing, for
  * `null`. For a new object when an input changes, change the `key` of the owning component.
+ * The owned value may be a function, such as the `stop` that `followAfterLoad` returns.
  */
 export function useOwned<T>(create: () => T, dispose: (owned: T) => void): T | null {
   const [owned, setOwned] = useState<T | null>(null);
   const latest = useLatest({ create, dispose });
   useEffect(() => {
     const value = latest.current.create();
-    setOwned(value);
+    // In an updater, because React would call a function passed directly as if it were one: an
+    // owned `stop` or `unsubscribe` would run at once and never be returned.
+    setOwned(() => value);
     return () => {
       latest.current.dispose(value);
     };

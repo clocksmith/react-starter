@@ -148,6 +148,24 @@ describe('followAfterLoad', () => {
     expect(onError).toHaveBeenCalledTimes(1);
   });
 
+  it('unsubscribes and reports the error when load throws instead of returning a promise', async () => {
+    const h = harness();
+    const onError = vi.fn();
+    const failure = new Error('no client');
+    const stop = followAfterLoad({
+      ...h.options,
+      onError,
+      load: () => {
+        throw failure;
+      },
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(onError.mock.calls).toEqual([[failure]]);
+    expect(h.listeners.size).toBe(0);
+    expect(stop).toBeTypeOf('function');
+  });
+
   it('stops on an abort signal, and does not start when already aborted', async () => {
     const h = harness();
     const controller = new AbortController();

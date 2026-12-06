@@ -155,6 +155,30 @@ describe('useOwned', () => {
   });
 });
 
+describe('useOwned with a function', () => {
+  it('owns a stop function without calling it before unmount', () => {
+    // `followAfterLoad` and most `subscribe` calls return the function that stops them.
+    const stop = vi.fn();
+    const seen: unknown[] = [];
+    function Owner() {
+      const owned = useOwned(
+        () => stop,
+        (owned) => owned(),
+      );
+      seen.push(owned);
+      return <p>{owned ? 'following' : 'none'}</p>;
+    }
+    configure({ reactStrictMode: false });
+    const view = render(<Owner />);
+    configure({ reactStrictMode: true });
+    expect(screen.getByText('following')).toBeTruthy();
+    expect(seen.at(-1)).toBe(stop);
+    expect(stop).not.toHaveBeenCalled();
+    view.unmount();
+    expect(stop.mock.calls).toEqual([[]]);
+  });
+});
+
 describe('useLatest', () => {
   it('lets a listener registered once call the newest handler', () => {
     const add = vi.spyOn(document, 'addEventListener');

@@ -46,7 +46,7 @@ export type FollowAfterLoadOptions<Snapshot, Event> = {
   readonly subscribe: (listener: (event: Event) => void) => () => void;
   readonly onSnapshot: (snapshot: Snapshot) => void;
   readonly onEvent: (event: Event) => void;
-  /** Called when `load` rejects. Following has already stopped by then. */
+  /** Called when `load` rejects or throws. Following has already stopped by then. */
   readonly onError?: (error: unknown) => void;
   /** Aborting it is the same as calling the returned `stop`. */
   readonly signal?: StopSignal;
@@ -87,7 +87,15 @@ export function followAfterLoad<Snapshot, Event>(
     return stop;
   }
 
-  load().then(
+  // A `load` that throws before returning a promise is reported like a rejection, so the
+  // subscription above is released instead of leaking.
+  let loading: Promise<Snapshot>;
+  try {
+    loading = load();
+  } catch (error) {
+    loading = Promise.reject(error);
+  }
+  loading.then(
     (snapshot) => {
       if (stopped) return;
       onSnapshot(snapshot);
