@@ -6,6 +6,7 @@ import {
   ActionButton,
   ActionTile,
   AsyncContent,
+  BodyCopy,
   NoteInput,
   NoticeHost,
   PageSurface,
@@ -96,6 +97,52 @@ describe('surfaces', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Tasks' })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: 'Make room for progress.' })).toBeTruthy();
     expect(screen.getByRole('main')).toBeTruthy();
+  });
+
+  describe('focus when one page replaces another', () => {
+    const used = (hasBeenActive: boolean | undefined) =>
+      Object.defineProperty(window.navigator, 'userActivation', {
+        value: hasBeenActive === undefined ? undefined : { hasBeenActive },
+        configurable: true,
+      });
+    afterEach(() => used(undefined));
+
+    const list = (
+      <PageSurface key="list" title="Tasks">
+        <SecondaryAction label="Open" onPress={() => {}} />
+      </PageSurface>
+    );
+    const detail = (
+      <PageSurface key="detail" title="Task details">
+        <BodyCopy>One task</BodyCopy>
+      </PageSurface>
+    );
+    const title = (name: string) => screen.getByRole('heading', { level: 1, name });
+
+    it('moves focus to the new title when the pressed control went away with the old page', () => {
+      used(true);
+      const view = render(list);
+      screen.getByRole('button', { name: 'Open' }).focus();
+      view.rerender(detail);
+      expect(document.activeElement).toBe(title('Task details'));
+      // Reachable by script only: the title is not a Tab stop.
+      expect(title('Task details').tabIndex).toBe(-1);
+    });
+
+    it('leaves focus alone on a first load and on an element that survived', () => {
+      used(false);
+      const view = render(list);
+      expect(document.activeElement).toBe(document.body);
+      view.rerender(detail);
+      expect(document.activeElement).toBe(document.body);
+
+      used(true);
+      const outside = document.body.appendChild(document.createElement('button'));
+      outside.focus();
+      view.rerender(list);
+      expect(document.activeElement).toBe(outside);
+      outside.remove();
+    });
   });
 
   it('exposes a tile as one button named by its title and status, with decoration hidden', async () => {

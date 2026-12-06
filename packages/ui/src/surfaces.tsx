@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { ContentArea } from './theme.js';
 
 export type PageSurfaceProps = {
@@ -6,12 +6,31 @@ export type PageSurfaceProps = {
   readonly children: ReactNode;
 };
 
-/** Ordinary page structure. Feature code supplies content, never layout values. */
+/**
+ * Ordinary page structure. Feature code supplies content, never layout values.
+ *
+ * When a page replaces another, the control that was pressed is gone and the browser drops focus
+ * to the document. The new page's title then takes focus, so a keyboard user continues from the
+ * top of the page and a screen reader announces where they are. Focus that is still on a
+ * surviving element is left alone, and so is a first load, before the person has used the page.
+ */
 export function PageSurface({ title, children }: PageSurfaceProps) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    const element = heading.current;
+    const page = element?.ownerDocument;
+    if (!element || !page) return;
+    // Absent in older browsers and in jsdom; focus is then left where the browser put it.
+    const used = page.defaultView?.navigator.userActivation?.hasBeenActive ?? false;
+    const lost = page.activeElement === null || page.activeElement === page.body;
+    if (used && lost) element.focus();
+  }, [title]);
   return (
     <div className="ui-page">
       <header className="ui-page-bar">
-        <h1 className="ui-page-title">{title}</h1>
+        <h1 ref={heading} className="ui-page-title" tabIndex={-1}>
+          {title}
+        </h1>
       </header>
       <main>
         <ContentArea>

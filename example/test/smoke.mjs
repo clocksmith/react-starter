@@ -17,6 +17,15 @@ export default async function smoke(page) {
       args: [text],
     });
 
+  // A new page replaces the control that was pressed. Focus must land on the new page's title,
+  // not fall back to the document, or a keyboard or screen-reader user loses their place.
+  const focusOnTitle = (title) =>
+    page.waitFor(
+      (wanted) =>
+        document.activeElement?.tagName === 'H1' && document.activeElement.textContent === wanted,
+      { label: `keyboard focus on the page title "${title}"`, args: [title], timeout: 3000 },
+    );
+
   await sees('Choose your workspace');
   await page.expectNoOverflow('sign-in');
 
@@ -24,11 +33,13 @@ export default async function smoke(page) {
   await page.focus(button('Use account A'));
   await page.press('Enter');
   await sees('A: Plan the first release');
+  await focusOnTitle('Tasks');
   await page.expectNoOverflow('account A task list');
 
   // Open the first task, write a note, Tab to the Complete button and press Enter.
   await page.focus(button('A: Plan the first release'));
   await page.press('Space');
+  await focusOnTitle('Task details');
   await page.focus('textarea');
   await page.expectNoOverflow('account A task detail');
   await page.type('Browser keyboard note');
@@ -50,6 +61,7 @@ export default async function smoke(page) {
 
   // Back to the list, open the second task and start a completion.
   await page.click(button('Back to tasks'));
+  await focusOnTitle('Tasks');
   await page.click(button('A: Review the checklist'));
   await page.focus('textarea');
   await page.type('Inflight private draft A');
