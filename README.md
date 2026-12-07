@@ -3,7 +3,7 @@
 Reusable packages named **core** and **ui**, with a task example that consumes their public
 entries. State and lifecycle rely on React's built-in hooks rather than an external state library.
 
-The project targets Node **22**, React **19** and TypeScript in strict mode. `.nvmrc` records the
+The project targets Node **22**, React **19** (with React Compiler enabled in Vite) and TypeScript in strict mode. `.nvmrc` records the
 Node pin; `package-lock.json` records dependency resolution.
 
 | Location        | Owns                                                                                                                                                    |
