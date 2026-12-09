@@ -49,6 +49,24 @@ The example imports the packages through their built output, so run `npm run bui
 Unit and component tests run in Node and jsdom. They do not establish real-browser behaviour,
 assistive-technology behaviour, or anything about a real server.
 
+[Starter CI](https://github.com/clocksmith/react-starter/actions/workflows/check.yml) verifies the
+starter itself. It is separate from the comparison below.
+
+## What we measured
+
+We compared the vanilla starter and the React starter with React Compiler on one task: build a
+shared panel editor, then make two requested changes. Each starter got four runs. At each step,
+a fresh Claude Sonnet 5.5 assistant picked up the submitted code without seeing the previous
+assistant’s conversation. Hidden automated tests decided whether a run could move on: 66 checks
+after the build, 84 after the first change, and 94 after the second. Later steps also checked
+that earlier behavior still worked.
+
+Both starters completed all four runs. The median final build contained 10.7 KB of gzipped
+JavaScript for vanilla and 76.4 KB for React. That’s a size difference on one app. The study did not
+show that either app felt faster to use or that either starter was easier for an assistant to work with.
+
+[Full results and method](https://github.com/clocksmith/gamma/blob/7561c203b084b42d262ae06d4f8e25bbed5467dd/projects/ui_default_bench/stage2/RESULT.md)
+
 ## Consume from another app
 
 The packages are private and unpublished. Build them here first (`npm ci && npm run build`), then
