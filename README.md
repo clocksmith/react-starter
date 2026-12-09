@@ -67,6 +67,8 @@ show that either app felt faster to use or that either starter was easier for an
 
 [Full results and method](https://github.com/clocksmith/gamma/blob/7561c203b084b42d262ae06d4f8e25bbed5467dd/projects/ui_default_bench/stage2/RESULT.md)
 
+The [Stage 3 setup](https://github.com/clocksmith/gamma/tree/main/projects/ui_default_bench/stage3) is for a separate comparison on a new task. The scored study has not run.
+
 ## Consume from another app
 
 The packages are private and unpublished. Build them here first (`npm ci && npm run build`), then
