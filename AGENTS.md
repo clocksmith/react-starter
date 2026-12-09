@@ -1,8 +1,5 @@
 # React starter
 
-When working inside Deco, follow [the workspace operating rules](../AGENTS.md).
-This file adds repository-specific guidance; standalone checkouts use it directly.
-
 Build reusable packages `@react-starter/core` and `@react-starter/ui`, plus a runnable example
 that consumes only their public entries. Keep ownership and lifecycle boundaries strict and
 idiomatic to React.
