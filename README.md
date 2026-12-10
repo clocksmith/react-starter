@@ -63,8 +63,6 @@ and 94 after the second. All four runs of each starter passed all three steps.
 
 Four runs per starter. We list the numbers; judge the differences yourself.
 
-
-
 The 75th percentile is taken across the four runs, so it sits close to the second-highest run.
 
 - Across the three steps the agent wrote 1,645 to 1,804 lines for React and 1,263 to 1,348 for
