@@ -56,50 +56,42 @@ starter itself. It is separate from the comparison below.
 
 We ran one controlled comparison with the
 [vanilla starter](https://github.com/clocksmith/vanilla-web-starter). The task: build a shared
-panel editor, then make two requested changes. Each starter got four runs. At each step, a fresh
-Claude Sonnet 5.5 agent picked up the submitted code without seeing the previous agent’s
-conversation. Hidden automated tests decided whether a run could move on: 66 checks after the
-build, 84 after the first change, and 94 after the second. Later steps also checked that earlier
-behavior still worked. How large a difference had to be to count was fixed before the run.
+panel editor, then make two requested changes. At each step, a fresh Claude Sonnet 5.5 agent
+picked up the submitted code without seeing the previous agent’s conversation. Hidden automated
+tests decided whether a run could move on: 66 checks after the build, 84 after the first change,
+and 94 after the second. All four runs of each starter passed all three steps.
 
-Four runs per starter. Values are medians at the final step unless the row says otherwise.
+Four runs per starter. We list the numbers; judge the differences yourself.
 
-| Measure                                        | Vanilla |   React | Counts as a difference?                  |
-| ---------------------------------------------- | ------: | ------: | ---------------------------------------- |
-| Runs that passed all three steps               |  4 of 4 |  4 of 4 | No                                       |
-| Gzipped JavaScript shipped                     | 10.7 KB | 76.4 KB | Yes                                      |
-| Time until ready on a cold load                |  143 ms |  199 ms | No. 56 ms sooner; the minimum was 100 ms |
-| Typing delay on a slowed CPU (75th percentile) | 29.8 ms | 29.5 ms | No                                       |
-| Output tokens the agent used                   |  12,899 |  15,671 | No. 18% fewer; the minimum was 25%       |
-| Lines the agent added                          |     165 |     243 | No minimum was set                       |
-| Average cost per finished app, all three steps |   $1.52 |   $1.68 | No. Vanilla was cheaper in 3 of 4 pairs  |
 
-What that shows:
 
-- **Size is the solid result.** The gap held at 65.7 KB while each app grew by 1.2 KB across the
-  two changes. That points to a fixed cost of React’s runtime, not of the app code, so it matters
-  less as an app grows.
-- **Vanilla was ready sooner at every step, by too little to count.** It led by 52 to 68 ms
-  (27 to 34%), and the two starters’ ranges never overlapped. The minimum set beforehand was
-  100 ms, so the study does not claim it. Typing delay was the same.
-- **The agent wrote less for vanilla at every step, never by enough to count.** Vanilla runs used
-  9 to 18% fewer output tokens and added 20 to 32% fewer lines, and cost 10% less overall. Four
-  runs cannot establish differences that small.
+The 75th percentile is taken across the four runs, so it sits close to the second-highest run.
+
+- Across the three steps the agent wrote 1,645 to 1,804 lines for React and 1,263 to 1,348 for
+  vanilla, and 68.2k to 76.9k output tokens against 59.6k to 69.3k. Vanilla was cheaper in three
+  of the four matched pairs.
+- The 65.7 KB gap in gzipped JavaScript stayed the same while each app grew by 1.2 KB across the
+  two changes. That points to a fixed cost of React’s runtime, so it matters less as an app grows.
+- React’s cold-load times (181 to 204 ms) and vanilla’s (132 to 163 ms) did not overlap. Typing
+  delay was within half a millisecond.
+- React rendered about 7% fewer DOM nodes for the same app.
 
 Hold these against the result:
 
 - The benchmark bundled and minified the vanilla app with esbuild before measuring it. The vanilla
   starter has no build step of its own. This starter was built by its own Vite pipeline.
 - Vanilla was timed first in every pair, so an effect of order cannot be ruled out.
-- One model, one app, desktop Chromium, and four runs per starter.
+- One model, one app, desktop Chromium, and four runs per starter. The agent’s working time was
+  recorded on a machine under other load.
 - An [earlier round](https://github.com/clocksmith/gamma/blob/218562e48e7626ccd5cd86385a2b9bb93e80913c/projects/ui_default_bench/stage1/RESULT.md)
   on a different task went the other way at the first step. This starter passed it in 3 of 3 runs
   and that week’s plain JavaScript vanilla starter in 0 of 3. No React run finished all three
   steps. Three runs cannot separate the starters.
 
-[Full results and method](https://github.com/clocksmith/gamma/blob/3d2f628a8a3f5b03d7c373d5c538bdc12e09bbf5/projects/ui_default_bench/stage2/RESULT.md)
+[Method and the thresholds set before the run](https://github.com/clocksmith/gamma/blob/3d2f628a8a3f5b03d7c373d5c538bdc12e09bbf5/projects/ui_default_bench/stage2/RESULT.md) ·
+[every run’s numbers](https://github.com/clocksmith/gamma/blob/2703df060206841d786820cbe613f3403002241f/projects/ui_default_bench/stage2/RUN-STATS.md)
 
-The [Stage 3 setup](https://github.com/clocksmith/gamma/tree/main/projects/ui_default_bench/stage3) is for a separate comparison on a new task. The scored study has not run.
+A [second comparison](https://github.com/clocksmith/gamma/tree/main/projects/ui_default_bench/stage3) on a new task is set up and has not run.
 
 ## Consume from another app
 
