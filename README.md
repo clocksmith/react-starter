@@ -46,8 +46,8 @@ npm run verify:consumer
 The example imports the packages through their built output, so run `npm run build` (or
 `npx tsc -b --watch`) after changing a package.
 
-Unit and component tests run in Node and jsdom. They do not establish real-browser behaviour,
-assistive-technology behaviour, or anything about a real server.
+Unit and component tests run in Node and jsdom. They do not establish real-browser behavior,
+assistive-technology behavior, or anything about a real server.
 
 [Starter CI](https://github.com/clocksmith/react-starter/actions/workflows/check.yml) verifies the
 starter itself. It is separate from the comparison below.
