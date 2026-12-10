@@ -29,6 +29,24 @@ describe('createStore', () => {
     store.set(2);
     expect(calls).toEqual(['first', 'second', 'second']);
   });
+
+  it('tells every listener when one throws, then rethrows the first error', () => {
+    const store = createStore(0);
+    const calls: string[] = [];
+    store.subscribe(() => calls.push('first'));
+    store.subscribe(() => {
+      calls.push('second');
+      throw new Error('second boom');
+    });
+    store.subscribe(() => {
+      calls.push('third');
+      throw new Error('third boom');
+    });
+    store.subscribe(() => calls.push('fourth'));
+    expect(() => store.set(1)).toThrow('second boom');
+    expect(store.get()).toBe(1);
+    expect(calls).toEqual(['first', 'second', 'third', 'fourth']);
+  });
 });
 
 /** A promise the test settles by hand, and an event source that counts its listeners. */

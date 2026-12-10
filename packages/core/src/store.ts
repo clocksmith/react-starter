@@ -21,8 +21,21 @@ export function createStore<T>(initial: T): Store<T> {
       const resolved = typeof next === 'function' ? (next as (current: T) => T)(value) : next;
       if (Object.is(resolved, value)) return;
       value = resolved;
-      // A copy, so a listener may subscribe or unsubscribe while being notified.
-      for (const listener of [...listeners]) listener();
+      // A copy, so a listener may subscribe or unsubscribe while being notified. Every listener
+      // is told even when one throws; the first error is rethrown once all have run.
+      let failed = false;
+      let firstError: unknown;
+      for (const listener of [...listeners]) {
+        try {
+          listener();
+        } catch (error) {
+          if (!failed) {
+            failed = true;
+            firstError = error;
+          }
+        }
+      }
+      if (failed) throw firstError;
     },
     subscribe(listener) {
       listeners.add(listener);
