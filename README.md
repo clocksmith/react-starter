@@ -52,20 +52,52 @@ assistive-technology behaviour, or anything about a real server.
 [Starter CI](https://github.com/clocksmith/react-starter/actions/workflows/check.yml) verifies the
 starter itself. It is separate from the comparison below.
 
-## What we measured
+## How it compares with the vanilla starter
 
-We compared the vanilla starter and the React starter with React Compiler on one task: build a
-shared panel editor, then make two requested changes. Each starter got four runs. At each step,
-a fresh Claude Sonnet 5.5 assistant picked up the submitted code without seeing the previous
-assistant’s conversation. Hidden automated tests decided whether a run could move on: 66 checks
-after the build, 84 after the first change, and 94 after the second. Later steps also checked
-that earlier behavior still worked.
+We ran one controlled comparison with the
+[vanilla starter](https://github.com/clocksmith/vanilla-web-starter). The task: build a shared
+panel editor, then make two requested changes. Each starter got four runs. At each step, a fresh
+Claude Sonnet 5.5 agent picked up the submitted code without seeing the previous agent’s
+conversation. Hidden automated tests decided whether a run could move on: 66 checks after the
+build, 84 after the first change, and 94 after the second. Later steps also checked that earlier
+behavior still worked. How large a difference had to be to count was fixed before the run.
 
-Both starters completed all four runs. The median final build contained 10.7 KB of gzipped
-JavaScript for vanilla and 76.4 KB for React. That’s a size difference on one app. The study did not
-show that either app felt faster to use or that either starter was easier for an assistant to work with.
+Four runs per starter. Values are medians at the final step unless the row says otherwise.
 
-[Full results and method](https://github.com/clocksmith/gamma/blob/7561c203b084b42d262ae06d4f8e25bbed5467dd/projects/ui_default_bench/stage2/RESULT.md)
+| Measure                                        | Vanilla |   React | Counts as a difference?                  |
+| ---------------------------------------------- | ------: | ------: | ---------------------------------------- |
+| Runs that passed all three steps               |  4 of 4 |  4 of 4 | No                                       |
+| Gzipped JavaScript shipped                     | 10.7 KB | 76.4 KB | Yes                                      |
+| Time until ready on a cold load                |  143 ms |  199 ms | No. 56 ms sooner; the minimum was 100 ms |
+| Typing delay on a slowed CPU (75th percentile) | 29.8 ms | 29.5 ms | No                                       |
+| Output tokens the agent used                   |  12,899 |  15,671 | No. 18% fewer; the minimum was 25%       |
+| Lines the agent added                          |     165 |     243 | No minimum was set                       |
+| Average cost per finished app, all three steps |   $1.52 |   $1.68 | No. Vanilla was cheaper in 3 of 4 pairs  |
+
+What that shows:
+
+- **Size is the solid result.** The gap held at 65.7 KB while each app grew by 1.2 KB across the
+  two changes. That points to a fixed cost of React’s runtime, not of the app code, so it matters
+  less as an app grows.
+- **Vanilla was ready sooner at every step, by too little to count.** It led by 52 to 68 ms
+  (27 to 34%), and the two starters’ ranges never overlapped. The minimum set beforehand was
+  100 ms, so the study does not claim it. Typing delay was the same.
+- **The agent wrote less for vanilla at every step, never by enough to count.** Vanilla runs used
+  9 to 18% fewer output tokens and added 20 to 32% fewer lines, and cost 10% less overall. Four
+  runs cannot establish differences that small.
+
+Hold these against the result:
+
+- The benchmark bundled and minified the vanilla app with esbuild before measuring it. The vanilla
+  starter has no build step of its own. This starter was built by its own Vite pipeline.
+- Vanilla was timed first in every pair, so an effect of order cannot be ruled out.
+- One model, one app, desktop Chromium, and four runs per starter.
+- An [earlier round](https://github.com/clocksmith/gamma/blob/218562e48e7626ccd5cd86385a2b9bb93e80913c/projects/ui_default_bench/stage1/RESULT.md)
+  on a different task went the other way at the first step. This starter passed it in 3 of 3 runs
+  and that week’s plain JavaScript vanilla starter in 0 of 3. No React run finished all three
+  steps. Three runs cannot separate the starters.
+
+[Full results and method](https://github.com/clocksmith/gamma/blob/3d2f628a8a3f5b03d7c373d5c538bdc12e09bbf5/projects/ui_default_bench/stage2/RESULT.md)
 
 The [Stage 3 setup](https://github.com/clocksmith/gamma/tree/main/projects/ui_default_bench/stage3) is for a separate comparison on a new task. The scored study has not run.
 
