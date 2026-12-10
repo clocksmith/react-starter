@@ -54,14 +54,14 @@ starter itself. It is separate from the comparison below.
 
 ## How it compares with the vanilla starter
 
-We ran one controlled comparison with the
+One controlled comparison was run with the
 [vanilla starter](https://github.com/clocksmith/vanilla-web-starter). The task: build a shared
 panel editor, then make two requested changes. At each step, a fresh Claude Sonnet 5.5 agent
 picked up the submitted code without seeing the previous agent’s conversation. Hidden automated
 tests decided whether a run could move on: 66 checks after the build, 84 after the first change,
 and 94 after the second. All four runs of each starter passed all three steps.
 
-Four runs per starter. We list the numbers; judge the differences yourself.
+Four runs per starter. The numbers are listed; judge the differences yourself.
 
 | Measure                                                  | Vanilla median |     mean | 75th pct | React median |     mean | 75th pct |
 | -------------------------------------------------------- | -------------: | -------: | -------: | -----------: | -------: | -------: |
