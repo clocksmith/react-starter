@@ -1,8 +1,10 @@
 # Architecture contract
 
 **Status:** Canonical ownership and lifecycle contract for this starter. The task reference is
-implemented with synthetic accounts and an in-memory server. Production capabilities need their
-own adapters and real-browser evidence; they are not implied by the starter's tests.
+implemented with synthetic accounts, persistent local demo records, an in-memory test mode and a
+same-origin HTTP client adapter. Real authentication, server authorization and production storage
+require a backend; no demo account or client-side session handle proves identity. See the
+[plugin contract](plugins.md).
 
 ## Enforced ownership
 

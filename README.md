@@ -1,7 +1,8 @@
 # React starter
 
-Reusable packages named **core** and **ui**, with a task example that consumes their public
-entries. State and lifecycle rely on React's built-in hooks rather than an external state library.
+A complete React application template: reusable **core** and **ui**, one feature-driven task
+journey, and replaceable authentication, persistence, transport and recovery plugins.
+State and lifecycle use React's built-in hooks; no extra state library.
 
 The project targets Node **22**, React **19** (with React Compiler enabled in Vite) and TypeScript in strict mode. `.nvmrc` records the
 Node pin; `package-lock.json` records dependency resolution.
@@ -10,7 +11,7 @@ Node pin; `package-lock.json` records dependency resolution.
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/core` | Framework-free session lifecycle, revocable session handles, typed failures, safe diagnostics, `createStore`, `followAfterLoad`, `createHistory`        |
 | `packages/ui`   | Theme tokens, layout, accessible controls ([list](packages/ui/README.md)), store hooks (`useStoreSelector`, `useOwned`, `useLatest`, `useFollowBottom`) |
-| `example`       | App bootstrap, context composition, task models, repository reconciliation, synthetic backend, navigation, local drafts                                 |
+| `example`       | App bootstrap, context composition, task models, repository reconciliation, local and HTTP transports, navigation, local drafts                         |
 | `tool`          | Formatting, type checks, boundary checks, tests, independent consumer verification                                                                      |
 
 Neither package depends on a state or query library, and `core` does not depend on React. The
@@ -51,6 +52,20 @@ assistive-technology behavior, or anything about a real server.
 
 [Starter CI](https://github.com/clocksmith/react-starter/actions/workflows/check.yml) verifies the
 starter itself. It is separate from the comparison below.
+
+## Plugins: replace adapters, keep the application
+
+| Capability     | Included runnable default                                                                     | Replace or disable                                                                                        |
+| -------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Authentication | Synthetic account chooser, revocable sessions                                                 | Supply an `AuthPlugin` that verifies server identity, or `localWorkspaceAuth` (one local-only workspace). |
+| Persistence    | Account-scoped browser demo task snapshots and idempotency receipts                           | Omit persistence for deterministic in-memory tests; use server-owned storage for real data.               |
+| Transport      | Local task adapter with latency and failure simulation                                        | Use `createHttpTaskApi(session)` for a same-origin server; no browser-held credentials are required.      |
+| Recovery       | Session-owned repository, optimistic state, version conflicts, idempotent retries and cleanup | Inject a different repository factory where the feature needs another policy.                             |
+
+The browser demo **saves synthetic task data across reloads**, not credentials, sign-in state or
+unsent private drafts. Local persistence is single-tab reference behavior, not a secure database.
+Safe mock adapters remain explicit; they do not authenticate real users.
+[Read the plugin guide, including the HTTP wire contract and setup](docs/plugins.md).
 
 ## How it compares with the vanilla starter
 

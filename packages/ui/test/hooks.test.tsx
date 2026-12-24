@@ -120,6 +120,22 @@ describe('useStoreSelector', () => {
 });
 
 describe('useOwned', () => {
+  it('releases an acquired object with the disposer that acquired it', () => {
+    const first = vi.fn(),
+      second = vi.fn();
+    const value = {};
+    function Owner({ dispose }: { dispose: (value: object) => void }) {
+      useOwned(() => value, dispose);
+      return null;
+    }
+    const { rerender, unmount } = render(<Owner dispose={first} />);
+    first.mockClear();
+    rerender(<Owner dispose={second} />);
+    unmount();
+    expect(first).toHaveBeenCalledExactlyOnceWith(value);
+    expect(second).not.toHaveBeenCalled();
+  });
+
   function setup(wrapper?: (props: { children: ReactNode }) => ReactNode) {
     let made = 0;
     const create = vi.fn(() => ({ id: (made += 1) }));

@@ -10,6 +10,7 @@ import {
 } from 'react';
 import type { TaskRepository } from '../features/tasks/domain/task';
 import type { MemoryTaskServer } from '../features/tasks/infrastructure/memoryTaskServer';
+import { demoAuth, type AuthPlugin } from './auth';
 import { TaskRepositoryContext } from '../features/tasks/presentation/taskContext';
 
 /** A repository whose lifetime composition owns. */
@@ -18,6 +19,7 @@ export type SessionRepository = TaskRepository & { close(): void };
 /** Everything the app needs from outside React. Tests supply their own. */
 export type AppServices = {
   readonly coordinator: SessionCoordinator;
+  readonly auth?: AuthPlugin;
   /** Builds the concrete repository for one session. Called once per mount of that session. */
   readonly createTaskRepository: (session: SessionHandle) => SessionRepository;
   /** Present only in the demo, where failures can be simulated. */
@@ -54,18 +56,20 @@ export function useSessionState(): SessionState {
 
 /** Commands for changing account. Failures surface through the session state, not as throws. */
 export function useSessionCommands() {
-  const { coordinator } = useServices();
+  const { coordinator, auth = demoAuth } = useServices();
   return useMemo(
     () => ({
       activate: (accountId: string) => {
         // The coordinator publishes a safe failure state; the gate renders it.
-        void coordinator.activate({ accountId }).catch(() => {});
+        void coordinator
+          .activate({ accountId }, { prepare: (session) => auth.prepare(session) })
+          .catch(() => {});
       },
       signOut: () => {
         void coordinator.signOut().catch(() => {});
       },
     }),
-    [coordinator],
+    [coordinator, auth],
   );
 }
 

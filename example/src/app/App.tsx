@@ -1,4 +1,4 @@
-import type { SessionHandle } from '@react-starter/core';
+import type { AppFailure, SessionHandle } from '@react-starter/core';
 import {
   ActionButton,
   ActionGroup,
@@ -15,7 +15,8 @@ import { useState } from 'react';
 import { branding } from '../design_system/branding';
 import type { CompletionBehavior } from '../features/tasks/infrastructure/memoryTaskServer';
 import { TaskDetailScreen, TaskListScreen } from '../features/tasks/presentation/TaskScreens';
-import { Strings } from '../l10n/strings';
+import { failureMessage, Strings } from '../l10n/strings';
+import { demoAuth } from './auth';
 import { SessionGate } from './SessionGate';
 import { SessionScope, useServices, useSessionCommands, useSessionState } from './composition';
 
@@ -32,7 +33,7 @@ export function StarterApp() {
               <BodyCopy live>{Strings.switching}</BodyCopy>
             </PageSurface>
           )}
-          failure={() => <SignIn failed />}
+          failure={(failure) => <SignIn failure={failure} />}
           ready={(session) => (
             <SessionScope session={session}>
               <SessionRoutes session={session} />
@@ -94,34 +95,55 @@ function SessionRoutes({ session }: { readonly session: SessionHandle }) {
 
 function AccountActions({ session }: { readonly session: SessionHandle }) {
   const { activate, signOut } = useSessionCommands();
-  const other = session.key.identity.accountId === 'A' ? 'B' : 'A';
+  const { auth = demoAuth } = useServices();
+  const alternatives = auth.choices.filter(
+    (choice) => choice.accountId !== session.key.identity.accountId,
+  );
   return (
     <>
-      <SecondaryAction
-        label={other === 'A' ? Strings.accountA : Strings.accountB}
-        onPress={() => activate(other)}
-      />
+      {alternatives.map((choice) => (
+        <SecondaryAction
+          key={choice.accountId}
+          label={choice.label}
+          onPress={() => activate(choice.accountId)}
+        />
+      ))}
       <SecondaryAction label={Strings.signOut} onPress={signOut} />
     </>
   );
 }
 
-function SignIn({ failed = false }: { readonly failed?: boolean }) {
+function SignIn({ failure }: { readonly failure?: AppFailure }) {
   const { activate } = useSessionCommands();
+  const { auth = demoAuth } = useServices();
   return (
     <PageSurface title={Strings.title}>
       <SectionHeading title={Strings.welcome} description={Strings.welcomeDetail} />
       <ContentCard>
         <SectionHeading title={Strings.chooseAccount} />
-        <BodyCopy tone={failed ? 'error' : 'default'} live={failed}>
-          {failed ? Strings.sessionFailure : Strings.demo}
+        <BodyCopy tone={failure ? 'error' : 'default'} live={!!failure}>
+          {failure
+            ? failure.kind === 'unexpected'
+              ? Strings.sessionFailure
+              : failureMessage(failure.kind)
+            : auth.description}
         </BodyCopy>
-        <ActionButton
-          label={Strings.accountA}
-          pendingLabel={Strings.switching}
-          onPress={() => activate('A')}
-        />
-        <SecondaryAction label={Strings.accountB} onPress={() => activate('B')} />
+        {auth.choices.map((choice, index) =>
+          index === 0 ? (
+            <ActionButton
+              key={choice.accountId}
+              label={choice.label}
+              pendingLabel={Strings.switching}
+              onPress={() => activate(choice.accountId)}
+            />
+          ) : (
+            <SecondaryAction
+              key={choice.accountId}
+              label={choice.label}
+              onPress={() => activate(choice.accountId)}
+            />
+          ),
+        )}
       </ContentCard>
     </PageSurface>
   );

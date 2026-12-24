@@ -27,7 +27,9 @@ idiomatic to React.
 The task example shows the patterns. To start a different app, replace `example/src/features/tasks`
 and `example/src/app`, keep `example/src/main.tsx` rendering one root, and replace
 `example/test/smoke.mjs` with the new app's steps. The session layer (`SessionCoordinator`,
-`SessionGate`) is for apps with accounts; an app without accounts deletes it.
+`SessionGate`) owns resource lifetimes; use the included local workspace auth plugin when an app
+has no server sign-in. Replace or disable individual plugins rather than deleting the architecture.
+See [plugin composition](docs/plugins.md).
 
 Where code goes:
 
@@ -99,8 +101,8 @@ From state to screen:
 - Formatting covers only the paths named in `.prettierignore`.
 - Rebuild (`npm run build`) after changing a package before running the example or its tests.
 - Add meaningful tests for lifecycle races, stale responses, cleanup and component interaction.
-- Keep documentation explicit about fake authentication, missing production adapters and
-  real-browser validation.
+- Keep documentation explicit about synthetic authentication, demo-only storage, server responsibilities
+  and real-browser validation. Never treat browser storage or an account selection as security.
 - Do not publish packages, create remote repositories or deploy without user direction.
 
 ## Workflow

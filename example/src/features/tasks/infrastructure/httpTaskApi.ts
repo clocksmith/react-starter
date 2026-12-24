@@ -1,0 +1,99 @@
+import { AppFailure, type FailureKind, type SessionHandle } from '@react-starter/core';
+import type { Task } from '../domain/task';
+import type { TaskApi } from './taskApi';
+import { isTask } from './taskPersistence';
+
+const failure = (status: number): FailureKind =>
+  status === 401
+    ? 'unauthenticated'
+    : status === 403
+      ? 'forbidden'
+      : status === 409 || status === 412
+        ? 'conflict'
+        : status === 400 || status === 404 || status === 422
+          ? 'validation'
+          : status >= 500 || status === 408 || status === 429
+            ? 'unavailable'
+            : 'unexpected';
+
+/** Transport plugin for a same-origin service. The server authenticates and authorizes every
+ * request from its session cookie; the browser never sends a claimed account ID as authority.
+ */
+export function createHttpTaskApi(
+  session: SessionHandle,
+  options: { base?: string; request?: typeof fetch } = {},
+): TaskApi {
+  const base = options.base ?? '/api/tasks';
+  if (!/^\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/.test(base))
+    throw new Error('Use a same-origin absolute path');
+  const controller = new AbortController();
+  const unregister = session.registerCleanup(() => controller.abort());
+  const request = options.request ?? fetch;
+  function requireOpen() {
+    session.requireActive();
+    if (controller.signal.aborted) throw new AppFailure('sessionExpired');
+  }
+
+  async function call(path: string, init?: RequestInit): Promise<unknown> {
+    requireOpen();
+    let response: Response;
+    try {
+      response = await request(base + path, {
+        ...init,
+        credentials: 'same-origin',
+        redirect: 'error',
+        signal: controller.signal,
+        cache: 'no-store',
+      });
+    } catch (cause) {
+      requireOpen();
+      throw new AppFailure('unavailable', { cause });
+    }
+    requireOpen();
+    if (!response.ok) throw new AppFailure(failure(response.status));
+    let body: unknown;
+    try {
+      body = await response.json();
+    } catch (cause) {
+      throw new AppFailure('unavailable', { cause });
+    }
+    requireOpen();
+    return body;
+  }
+
+  const decode = (value: unknown): Task => {
+    if (!isTask(value)) throw new AppFailure('unavailable');
+    return value;
+  };
+  return {
+    close() {
+      unregister();
+      controller.abort();
+    },
+    async list() {
+      const value = await call('');
+      if (!Array.isArray(value)) throw new AppFailure('unavailable');
+      return value.map(decode);
+    },
+    async read(id) {
+      const task = decode(await call('/' + encodeURIComponent(id)));
+      if (task.id !== id) throw new AppFailure('unavailable');
+      return task;
+    },
+    async complete(id, { note, etag, operationId }) {
+      const task = decode(
+        await call('/' + encodeURIComponent(id) + '/complete', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'If-Match': etag,
+            'Idempotency-Key': operationId,
+          },
+          body: JSON.stringify({ note }),
+        }),
+      );
+      if (task.id !== id) throw new AppFailure('unavailable');
+      return task;
+    },
+  };
+}

@@ -362,5 +362,6 @@ export class SessionTaskRepository implements TaskRepository {
     this.#version++;
     this.#listCache = null;
     this.#taskCache.clear();
+    this.#api.close?.();
   };
 }

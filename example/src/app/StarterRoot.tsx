@@ -1,28 +1,55 @@
-import { SessionCoordinator } from '@react-starter/core';
+import { SessionCoordinator, type SessionHandle } from '@react-starter/core';
 import { useEffect, useRef, useState } from 'react';
 import { MemoryTaskServer } from '../features/tasks/infrastructure/memoryTaskServer';
+import {
+  createBrowserTaskPersistence,
+  type TaskPersistence,
+} from '../features/tasks/infrastructure/taskPersistence';
+import type { TaskApi } from '../features/tasks/infrastructure/taskApi';
+import { demoAuth, type AuthPlugin } from './auth';
 import { SessionTaskRepository } from '../features/tasks/infrastructure/sessionTaskRepository';
 import { StarterApp } from './App';
 import { createOperationId, ServicesProvider, type AppServices } from './composition';
 
-/**
- * The demo's services: a fresh coordinator and an in-memory server. Swap this composition root for
- * real adapters (and omit `memoryServer` and failure-simulation controls) in a real app.
- */
-export function createDemoServices(options: { latencyMs?: number } = {}): AppServices {
-  const memoryServer = new MemoryTaskServer(options);
+/** The production composition point. Swap transport, auth and recovery without changing views. */
+export function createAppServices(options: {
+  auth: AuthPlugin;
+  transport: (session: SessionHandle) => TaskApi;
+  recovery?: AppServices['createTaskRepository'];
+}): AppServices {
   const coordinator = new SessionCoordinator();
   return {
     coordinator,
-    memoryServer,
-    createTaskRepository: (session) =>
-      new SessionTaskRepository({
-        session,
-        api: memoryServer.forAccount(session.key.identity),
-        newOperationId: createOperationId,
-        diagnostics: coordinator.diagnostics,
-      }),
+    auth: options.auth,
+    createTaskRepository:
+      options.recovery ??
+      ((session) =>
+        new SessionTaskRepository({
+          session,
+          api: options.transport(session),
+          newOperationId: createOperationId,
+          diagnostics: coordinator.diagnostics,
+        })),
   };
+}
+
+/** Deterministic demo transport with optional persistence; omit persistence in tests. */
+export function createDemoServices(
+  options: { latencyMs?: number; persistence?: TaskPersistence; auth?: AuthPlugin } = {},
+): AppServices {
+  const memoryServer = new MemoryTaskServer(options);
+  return {
+    ...createAppServices({
+      auth: options.auth ?? demoAuth,
+      transport: (session) => memoryServer.forAccount(session.key.identity),
+    }),
+    memoryServer,
+  };
+}
+
+/** The runnable browser template saves only demo tasks and retry receipts across reloads. */
+export function createBrowserServices(): AppServices {
+  return createDemoServices({ persistence: createBrowserTaskPersistence() });
 }
 
 /**
@@ -33,7 +60,7 @@ export function createDemoServices(options: { latencyMs?: number } = {}): AppSer
  * `createServices` is read once per mount.
  */
 export function StarterRoot({
-  createServices = createDemoServices,
+  createServices = createBrowserServices,
 }: {
   readonly createServices?: () => AppServices;
 }) {

@@ -1,10 +1,9 @@
 import { AppFailure, type SessionIdentity } from '@react-starter/core';
 import { completeTask, type Task } from '../domain/task';
 import type { TaskApi } from './taskApi';
+import type { StoredResult, TaskPersistence } from './taskPersistence';
 
 export type CompletionBehavior = 'succeed' | 'reject' | 'loseResponse';
-
-type StoredResult = { id: string; note: string; etag: string; task: Task };
 
 const accountKey = (identity: SessionIdentity) =>
   JSON.stringify([identity.accountId, identity.tenantId ?? null]);
@@ -13,12 +12,14 @@ const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 /** Synthetic server state survives account replacement, like a remote service. */
 export class MemoryTaskServer {
   readonly latencyMs: number;
+  readonly #persistence: TaskPersistence | undefined;
   completionRequests = 0;
   readonly #accounts = new Map<string, Map<string, Task>>();
   readonly #results = new Map<string, StoredResult>();
   readonly #nextCompletion = new Map<string, CompletionBehavior>();
 
-  constructor(options: { latencyMs?: number } = {}) {
+  constructor(options: { latencyMs?: number; persistence?: TaskPersistence } = {}) {
+    this.#persistence = options.persistence;
     this.latencyMs = options.latencyMs ?? 300;
   }
 
@@ -46,7 +47,9 @@ export class MemoryTaskServer {
       complete: async (id, { note, etag, operationId }) => {
         this.completionRequests++;
         const resultKey = JSON.stringify([account, operationId]);
-        const cached = this.#results.get(resultKey);
+        const cached = this.#persistence
+          ? this.#persistence.load(account)?.results.find(([key]) => key === resultKey)?.[1]
+          : this.#results.get(resultKey);
         if (cached) {
           await delay(this.latencyMs);
           if (cached.id !== id || cached.note !== note || cached.etag !== etag) {
@@ -58,7 +61,17 @@ export class MemoryTaskServer {
         this.#nextCompletion.delete(account);
         await delay(this.latencyMs);
         if (behavior === 'reject') throw new AppFailure('validation');
-        const task = tasks().get(id);
+        const persisted = this.#persistence?.load(account);
+        const previous =
+          persisted?.results.find(([key]) => key === resultKey)?.[1] ??
+          this.#results.get(resultKey);
+        if (previous) {
+          if (previous.id !== id || previous.note !== note || previous.etag !== etag)
+            throw new AppFailure('validation');
+          return previous.task;
+        }
+        const records = this.#persistence ? new Map(tasks()) : tasks();
+        const task = records.get(id);
         if (!task) throw new AppFailure('validation');
         if (task.versionToken !== etag) throw new AppFailure('conflict');
         if (task.completed || note.trim() === '') throw new AppFailure('validation');
@@ -66,8 +79,16 @@ export class MemoryTaskServer {
           revision: task.revision + 1,
           versionToken: `"task-${id}-${task.revision + 1}"`,
         });
-        tasks().set(id, result);
-        this.#results.set(resultKey, { id, note, etag, task: result });
+        const receipt = { id, note, etag, task: result };
+        if (this.#persistence) {
+          const results = [...(persisted?.results ?? []), [resultKey, receipt] as const];
+          records.set(id, result);
+          // A single synchronous write stores both the task and its retry receipt.
+          this.#persistence.save(account, { tasks: [...records.values()], results });
+        } else {
+          records.set(id, result);
+          this.#results.set(resultKey, receipt);
+        }
         // The write happened; only the reply is lost.
         if (behavior === 'loseResponse') throw new AppFailure('unavailable');
         return result;
@@ -77,6 +98,8 @@ export class MemoryTaskServer {
 
   #tasks(identity: SessionIdentity): Map<string, Task> {
     const key = accountKey(identity);
+    const persisted = this.#persistence?.load(key);
+    if (persisted) return new Map(persisted.tasks.map((task) => [task.id, task]));
     let tasks = this.#accounts.get(key);
     if (!tasks) {
       const seed = (id: string, title: string, revision: number): Task => ({

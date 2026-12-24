@@ -76,12 +76,13 @@ export function useOwned<T>(create: () => T, dispose: (owned: T) => void): T | n
   const [owned, setOwned] = useState<T | null>(null);
   const latest = useLatest({ create, dispose });
   useEffect(() => {
-    const value = latest.current.create();
+    const { create: acquire, dispose: release } = latest.current;
+    const value = acquire();
     // In an updater, because React would call a function passed directly as if it were one: an
     // owned `stop` or `unsubscribe` would run at once and never be returned.
     setOwned(() => value);
     return () => {
-      latest.current.dispose(value);
+      release(value);
     };
   }, [latest]);
   return owned;
