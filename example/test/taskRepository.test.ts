@@ -122,6 +122,34 @@ describe('SessionTaskRepository', () => {
     expect(server.completionRequests).toBe(2);
   });
 
+  it('rejects invalid custom transport success and does not merge a false completion during retry', async () => {
+    const original = task();
+    const wrong = task({ revision: 9, completed: true, note: 'Original' }); // token unchanged
+    const valid = task({ revision: 8, versionToken: 'v8', completed: true, note: 'Original' });
+    let reading = original;
+    const attempts: { note: string; etag: string; operationId: string; revision?: number }[] = [];
+    const repo = repository({
+      list: async () => [reading],
+      read: async () => reading,
+      complete: async (_id, request) => {
+        attempts.push(request);
+        return attempts.length === 1 ? wrong : valid;
+      },
+    });
+    await repo.refresh('1');
+    await expect(repo.complete('1', 'Original')).rejects.toMatchObject({ kind: 'unavailable' });
+    reading = wrong;
+    await repo.refresh('1');
+    expect(repo.snapshot('1')).toMatchObject({
+      needsRetry: true,
+      pendingNote: 'Original',
+      task: { completed: false, revision: 7 },
+    });
+    await repo.retryCompletion('1');
+    expect(attempts[0]).toEqual(attempts[1]);
+    expect(repo.snapshot('1')).toMatchObject({ needsRetry: false, task: valid });
+  });
+
   it('stops delivering on an account switch and rejects the late write', async () => {
     const api = new ControlledApi();
     const repo = repository(api);

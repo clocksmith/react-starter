@@ -6,6 +6,7 @@ import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { localWorkspaceAuth } from '../src/app/auth';
 import { createDemoServices, StarterRoot } from '../src/app/StarterRoot';
+import { SessionTaskRepository } from '../src/features/tasks/infrastructure/sessionTaskRepository';
 import { MemoryTaskServer } from '../src/features/tasks/infrastructure/memoryTaskServer';
 import { createBrowserTaskPersistence } from '../src/features/tasks/infrastructure/taskPersistence';
 import { createHttpTaskApi } from '../src/features/tasks/infrastructure/httpTaskApi';
@@ -14,6 +15,7 @@ import { Strings } from '../src/l10n/strings';
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  vi.useRealTimers();
 });
 
 const account = { accountId: 'A' };
@@ -128,7 +130,7 @@ describe('template plugins', () => {
     });
     const signal = fetcher.mock.calls[1]?.[1]?.signal;
     api.close?.();
-    expect(signal?.aborted).toBe(true);
+    expect(signal?.aborted).toBe(false); // Completed attempts are no longer attached to the transport.
     await expect(api.read('1')).rejects.toBeInstanceOf(AppFailure);
     expect(fetcher).toHaveBeenCalledTimes(2);
     expect(() => createHttpTaskApi(session, { base: '//bad.test' })).toThrow();
@@ -149,6 +151,154 @@ describe('template plugins', () => {
     await coordinator.activate({ accountId: 'B' });
     respond(new Response(JSON.stringify(example), { status: 200 }));
     await check;
+    await coordinator.dispose();
+  });
+});
+
+describe('HTTP mutation acknowledgment and deadlines', () => {
+  const original = { ...example, versionToken: 'original-version' };
+  const saved = {
+    ...original,
+    completed: true,
+    note: 'Done',
+    revision: 2,
+    versionToken: 'saved-version',
+  };
+  const operation = {
+    note: 'Done',
+    etag: original.versionToken,
+    revision: original.revision,
+    operationId: 'one-operation',
+  };
+  const ok = (value: unknown) => new Response(JSON.stringify(value), { status: 200 });
+  const hanging = <T,>() => new Promise<T>(() => {});
+  const setup = async (fetcher: typeof fetch, timeoutMs = 15_000) => {
+    const coordinator = new SessionCoordinator();
+    await coordinator.activate(account);
+    const api = createHttpTaskApi(coordinator.state.session!, { request: fetcher, timeoutMs });
+    const nextOperationId = vi.fn(() => 'one-operation');
+    const repo = new SessionTaskRepository({
+      session: coordinator.state.session!,
+      api,
+      newOperationId: nextOperationId,
+    });
+    return { coordinator, api, repo, nextOperationId };
+  };
+  it.each([
+    ['malformed shape', { id: '1', completed: true }],
+    ['unchanged task', original],
+    ['wrong id', { ...saved, id: '2' }],
+    ['wrong note', { ...saved, note: 'Different note' }],
+    ['not completed', { ...saved, completed: false }],
+    ['unchanged version', { ...saved, versionToken: original.versionToken }],
+    ['missing version', { ...saved, versionToken: '' }],
+    ['unchanged revision', { ...saved, revision: original.revision }],
+    ['regressed revision', { ...saved, revision: 0 }],
+  ])('rejects HTTP 200 with %s', async (_name, body) => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(ok(body));
+    const { coordinator, api } = await setup(fetcher);
+    await expect(api.complete('1', operation)).rejects.toMatchObject({ kind: 'unavailable' });
+    await coordinator.dispose();
+  });
+  it('rejects invalid JSON and preserves the original mutation identity on a valid replay', async () => {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(ok(original))
+      .mockResolvedValueOnce(new Response('{', { status: 200 }))
+      .mockResolvedValueOnce(ok(original))
+      .mockResolvedValueOnce(ok(saved));
+    const { coordinator, repo, nextOperationId } = await setup(fetcher);
+    await repo.refresh('1');
+    await expect(repo.complete('1', 'Done')).rejects.toMatchObject({ kind: 'unavailable' });
+    expect(repo.snapshot('1')).toMatchObject({
+      pending: false,
+      needsRetry: true,
+      pendingNote: 'Done',
+      task: { completed: false },
+    });
+    await expect(repo.retryCompletion('1')).rejects.toMatchObject({ kind: 'unavailable' });
+    expect(repo.snapshot('1')).toMatchObject({ needsRetry: true, pendingNote: 'Done' });
+    await repo.retryCompletion('1');
+    expect(repo.snapshot('1')).toMatchObject({ pending: false, needsRetry: false, task: saved });
+    expect(nextOperationId).toHaveBeenCalledTimes(1);
+    for (const call of fetcher.mock.calls.slice(1)) {
+      expect(call[1]).toMatchObject({
+        body: JSON.stringify({ note: 'Done' }),
+        headers: { 'If-Match': 'original-version', 'Idempotency-Key': 'one-operation' },
+      });
+    }
+    await coordinator.dispose();
+  });
+  it.each(['headers', 'body'] as const)(
+    'times out hanging %s, retains the draft and retries with same operation',
+    async (stage) => {
+      vi.useFakeTimers();
+      const hung =
+        stage === 'headers'
+          ? hanging<Response>()
+          : Promise.resolve({ ok: true, json: () => hanging<unknown>() } as Response);
+      const fetcher = vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(ok(original))
+        .mockReturnValueOnce(hung)
+        .mockResolvedValueOnce(ok(saved));
+      const { coordinator, repo, nextOperationId } = await setup(fetcher, 50);
+      await repo.refresh('1');
+      const writing = repo.complete('1', 'Done');
+      const rejected = expect(writing).rejects.toMatchObject({ kind: 'unavailable' });
+      await vi.advanceTimersByTimeAsync(49);
+      expect(repo.snapshot('1').pending).toBe(true);
+      const signal = fetcher.mock.calls[1]?.[1]?.signal;
+      expect(signal?.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await rejected;
+      expect(signal?.aborted).toBe(true);
+      expect(repo.snapshot('1')).toMatchObject({
+        pending: false,
+        needsRetry: true,
+        pendingNote: 'Done',
+        task: { completed: false },
+      });
+      expect(vi.getTimerCount()).toBe(0);
+      await repo.retryCompletion('1');
+      expect(nextOperationId).toHaveBeenCalledTimes(1);
+      expect(repo.snapshot('1')).toMatchObject({ needsRetry: false, task: saved });
+      expect(fetcher.mock.calls[1]?.[1]?.headers).toEqual(fetcher.mock.calls[2]?.[1]?.headers);
+      expect(fetcher.mock.calls[1]?.[1]?.body).toEqual(fetcher.mock.calls[2]?.[1]?.body);
+      expect(vi.getTimerCount()).toBe(0);
+      await coordinator.dispose();
+    },
+  );
+  it.each(['headers', 'body'] as const)(
+    'cancels hanging %s immediately on session revocation, without waiting for deadline',
+    async (stage) => {
+      vi.useFakeTimers();
+      const hung =
+        stage === 'headers'
+          ? hanging<Response>()
+          : Promise.resolve({ ok: true, json: () => hanging<unknown>() } as Response);
+      const fetcher = vi.fn<typeof fetch>().mockReturnValue(hung);
+      const { coordinator, api } = await setup(fetcher, 50);
+      const response = api.read('1');
+      const rejected = expect(response).rejects.toMatchObject({ kind: 'sessionExpired' });
+      const signal = fetcher.mock.calls[0]?.[1]?.signal;
+      await coordinator.activate({ accountId: 'B' });
+      await rejected;
+      expect(signal?.aborted).toBe(true);
+      expect(vi.getTimerCount()).toBe(0);
+      await coordinator.dispose();
+    },
+  );
+  it('rejects a non-cooperative request on explicit transport closure', async () => {
+    vi.useFakeTimers();
+    const fetcher = vi.fn<typeof fetch>().mockReturnValue(hanging<Response>());
+    const { coordinator, api } = await setup(fetcher);
+    const response = api.read('1');
+    const rejected = expect(response).rejects.toMatchObject({ kind: 'sessionExpired' });
+    api.close?.();
+    await rejected;
+    expect(fetcher.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
     await coordinator.dispose();
   });
 });

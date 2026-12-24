@@ -1,5 +1,5 @@
 import { AppFailure, type FailureKind, type SessionHandle } from '@react-starter/core';
-import type { Task } from '../domain/task';
+import { acknowledgesCompletion, type Task } from '../domain/task';
 import type { TaskApi } from './taskApi';
 import { isTask } from './taskPersistence';
 
@@ -21,11 +21,14 @@ const failure = (status: number): FailureKind =>
  */
 export function createHttpTaskApi(
   session: SessionHandle,
-  options: { base?: string; request?: typeof fetch } = {},
+  options: { base?: string; request?: typeof fetch; timeoutMs?: number } = {},
 ): TaskApi {
   const base = options.base ?? '/api/tasks';
   if (!/^\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/.test(base))
     throw new Error('Use a same-origin absolute path');
+  const timeoutMs = options.timeoutMs ?? 15_000;
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2_147_483_647)
+    throw new Error('Invalid request timeout');
   const controller = new AbortController();
   const unregister = session.registerCleanup(() => controller.abort());
   const request = options.request ?? fetch;
@@ -36,29 +39,57 @@ export function createHttpTaskApi(
 
   async function call(path: string, init?: RequestInit): Promise<unknown> {
     requireOpen();
-    let response: Response;
-    try {
-      response = await request(base + path, {
-        ...init,
-        credentials: 'same-origin',
-        redirect: 'error',
-        signal: controller.signal,
-        cache: 'no-store',
-      });
-    } catch (cause) {
+    const attempt = new AbortController();
+    let cancel!: (failure: AppFailure) => void;
+    const cancellation = new Promise<never>((_resolve, reject) => {
+      cancel = reject;
+    });
+    const abort = (failure: AppFailure) => {
+      cancel(failure);
+      attempt.abort();
+    };
+    const onClose = () => abort(new AppFailure('sessionExpired'));
+    controller.signal.addEventListener('abort', onClose, { once: true });
+    const timer = setTimeout(() => abort(new AppFailure('unavailable')), timeoutMs);
+    const requireAttempt = () => {
       requireOpen();
-      throw new AppFailure('unavailable', { cause });
+      if (attempt.signal.aborted) throw new AppFailure('unavailable');
+    };
+    async function exchange(): Promise<unknown> {
+      let response: Response;
+      try {
+        response = await request(base + path, {
+          ...init,
+          credentials: 'same-origin',
+          redirect: 'error',
+          signal: attempt.signal,
+          cache: 'no-store',
+        });
+      } catch (cause) {
+        requireAttempt();
+        throw new AppFailure('unavailable', { cause });
+      }
+      requireAttempt();
+      if (!response.ok) throw new AppFailure(failure(response.status));
+      let body: unknown;
+      try {
+        body = await response.json();
+      } catch (cause) {
+        requireAttempt();
+        throw new AppFailure('unavailable', { cause });
+      }
+      requireAttempt();
+      return body;
     }
-    requireOpen();
-    if (!response.ok) throw new AppFailure(failure(response.status));
-    let body: unknown;
     try {
-      body = await response.json();
-    } catch (cause) {
-      throw new AppFailure('unavailable', { cause });
+      // The deadline bounds adapters/test doubles that ignore AbortSignal as well as real fetch.
+      const value = await Promise.race([exchange(), cancellation]);
+      requireAttempt();
+      return value;
+    } finally {
+      clearTimeout(timer);
+      controller.signal.removeEventListener('abort', onClose);
     }
-    requireOpen();
-    return body;
   }
 
   const decode = (value: unknown): Task => {
@@ -80,7 +111,7 @@ export function createHttpTaskApi(
       if (task.id !== id) throw new AppFailure('unavailable');
       return task;
     },
-    async complete(id, { note, etag, operationId }) {
+    async complete(id, { note, etag, operationId, revision }) {
       const task = decode(
         await call('/' + encodeURIComponent(id) + '/complete', {
           method: 'POST',
@@ -92,7 +123,14 @@ export function createHttpTaskApi(
           body: JSON.stringify({ note }),
         }),
       );
-      if (task.id !== id) throw new AppFailure('unavailable');
+      if (
+        !acknowledgesCompletion(task, id, {
+          note,
+          etag,
+          ...(revision === undefined ? {} : { revision }),
+        })
+      )
+        throw new AppFailure('unavailable');
       return task;
     },
   };

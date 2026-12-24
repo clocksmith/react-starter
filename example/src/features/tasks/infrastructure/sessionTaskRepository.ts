@@ -6,6 +6,7 @@ import {
   type SessionHandle,
 } from '@react-starter/core';
 import {
+  acknowledgesCompletion,
   completeTask,
   type Task,
   type TaskListResource,
@@ -14,7 +15,12 @@ import {
 } from '../domain/task';
 import type { TaskApi } from './taskApi';
 
-type Completion = { readonly operationId: string; readonly note: string; readonly etag: string };
+type Completion = {
+  readonly operationId: string;
+  readonly note: string;
+  readonly etag: string;
+  readonly revision: number;
+};
 
 /**
  * The example's feature policy for one session: caching, optimistic completion, idempotent retry
@@ -148,12 +154,29 @@ export class SessionTaskRepository implements TaskRepository {
   /** A server response never replaces a newer revision already held. */
   #merge(task: Task): void {
     const current = this.#confirmed.get(task.id);
+    const pendingOp = this.#operations.get(task.id);
+    // An invalid completion on a refresh must not poison confirmed state or settle a retry.
+    if (
+      pendingOp &&
+      task.completed &&
+      (task.revision <= pendingOp.revision ||
+        task.versionToken === pendingOp.etag ||
+        !task.versionToken)
+    )
+      return;
     if (!current || task.revision > current.revision) this.#confirmed.set(task.id, task);
     const latest = this.#confirmed.get(task.id);
     // If the server confirms the task is completed (e.g. after a refresh following a lost reply),
     // clear matching retry state or surface conflict if someone else completed it differently.
     if (latest?.completed && !this.#inFlight.has(task.id)) {
-      const pendingOp = this.#operations.get(task.id);
+      // A malformed or unchanged version is not authoritative proof that the write settled.
+      if (
+        pendingOp &&
+        (latest.revision <= pendingOp.revision ||
+          latest.versionToken === pendingOp.etag ||
+          !latest.versionToken)
+      )
+        return;
       this.#operations.delete(task.id);
       if (pendingOp && latest.note !== pendingOp.note) {
         this.#failures.set(task.id, 'conflict');
@@ -262,6 +285,7 @@ export class SessionTaskRepository implements TaskRepository {
       operationId: this.#newOperationId(),
       note,
       etag: task.versionToken,
+      revision: task.revision,
     });
     return this.#send(id);
   };
@@ -309,8 +333,10 @@ export class SessionTaskRepository implements TaskRepository {
         note: operation.note,
         etag: operation.etag,
         operationId: operation.operationId,
+        revision: operation.revision,
       });
       this.#requireActive();
+      if (!acknowledgesCompletion(task, id, operation)) throw new AppFailure('unavailable');
       this.#merge(task);
       this.#operations.delete(id);
       this.#readFailures.delete(id);

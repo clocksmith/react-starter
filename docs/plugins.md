@@ -77,9 +77,15 @@ provider, database or production server.
 A Task has string `id`, `title`, `versionToken`, `note`; nonnegative integer `revision`;
 boolean `completed`. The backend must bind idempotency receipts to the authenticated account,
 operation ID and original payload/precondition; retry returns the same result, never a second
-write. Status 401 maps to unauthenticated, 403 to forbidden, 409/412 to conflict, 400/404/422 to
+write. A successful completion must return the requested ID, completed state, exact note,
+new nonempty version token, and revision advanced beyond the original request. An HTTP 200
+without that acknowledgment is uncertain, not success. The repository retains the original note,
+precondition and operation ID for retry. Status 401 maps to unauthenticated, 403 to forbidden, 409/412 to conflict, 400/404/422 to
 validation, 408/429/5xx and network failure to unavailable. Session or repository closure aborts
-requests and ignores late results. Network cancellation is not proof that a write did not happen.
+requests and ignores late results. Each request has a 15-second total deadline (configurable with
+`timeoutMs`), including response headers and JSON body. A timeout aborts that request, clears its
+timer/listener and maps to unavailable, leaving an uncertain completion eligible for the same
+operation retry. Network cancellation is not proof that a write did not happen.
 
 The local reference and HTTP adapter tests exercise the client contract. Real sign-in, authorization,
 multi-device persistence, security, and platform behavior must be verified against the chosen

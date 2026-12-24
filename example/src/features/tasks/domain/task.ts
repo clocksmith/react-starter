@@ -24,6 +24,27 @@ export function completeTask(
   };
 }
 
+/** A successful completion must acknowledge this operation, not merely return a Task.
+ * Compare against the original precondition, including on an idempotent replay.
+ */
+export function acknowledgesCompletion(
+  task: Task,
+  id: string,
+  request: { note: string; etag: string; revision?: number },
+): boolean {
+  return (
+    task?.id === id &&
+    task.completed === true &&
+    task.note === request.note &&
+    typeof task.versionToken === 'string' &&
+    task.versionToken.length > 0 &&
+    task.versionToken !== request.etag &&
+    Number.isSafeInteger(task.revision) &&
+    task.revision >= 0 &&
+    (request.revision === undefined || task.revision > request.revision)
+  );
+}
+
 export type TaskResource = {
   /** The session this state belongs to. Presentation shows it only for the matching session. */
   readonly sessionKey: SessionKey;

@@ -6,5 +6,8 @@ export interface TaskApi {
   close?(): void;
   list(): Promise<Task[]>;
   read(id: string): Promise<Task>;
-  complete(id: string, request: { note: string; etag: string; operationId: string }): Promise<Task>;
+  complete(
+    id: string,
+    request: { note: string; etag: string; operationId: string; revision?: number },
+  ): Promise<Task>;
 }
