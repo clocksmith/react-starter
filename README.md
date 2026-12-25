@@ -192,9 +192,11 @@ a scope removes any chance of installing someone else's package by mistake.
 ## What is real and what is not
 
 - Accounts are synthetic: "A" and "B", with no authentication.
-- The server is in memory, with simulated latency and two failure modes for the recovery flows.
+- The default task server runs in the page, with simulated latency and two failure modes for the
+  recovery flows. It saves demo tasks to browser storage; tests keep them in memory.
+- `createHttpTaskApi` is a real HTTP client, tested against a stand-in for `fetch`, not a server.
 - There is no URL router; navigation is state inside the session boundary.
-- There is no production adapter for transport, storage or credentials.
+- There is no production sign-in, server or storage.
 
 See [the architecture contract](docs/architecture.md) for ownership, lifecycle rules and what the
 checks do and do not prove.

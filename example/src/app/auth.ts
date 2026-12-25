@@ -25,8 +25,8 @@ export const demoAuth: AuthPlugin = {
 
 /** Authentication disabled: one explicitly local workspace, not a logged-in server identity. */
 export const localWorkspaceAuth: AuthPlugin = {
-  choices: [{ accountId: 'guest', label: 'Open local workspace' }],
-  description: 'Local workspace — no server sign-in.',
+  choices: [{ accountId: 'guest', label: Strings.localWorkspace }],
+  description: Strings.localWorkspaceDetail,
   async prepare(session) {
     if (session.key.identity.accountId !== 'guest') throw new AppFailure('unauthenticated');
   },

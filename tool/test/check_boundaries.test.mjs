@@ -199,6 +199,9 @@ describe('checkArchitecture', () => {
     const shadowed = `export const safe = (document: string) => document;\nexport const leak = () => document.title;\n`;
     expect(rulesFor({ [presentation]: shadowed }, presentation)).toEqual(['platform']);
 
+    expect(rulesFor({ [domain]: `export const log = (x) => console.log(x);\n` }, domain)).toEqual([
+      'platform',
+    ]);
     // globalThis and unbound self must be rejected.
     expect(
       rulesFor({ [presentation]: `export const g = () => globalThis.document;\n` }, presentation),
@@ -206,6 +209,39 @@ describe('checkArchitecture', () => {
     expect(
       rulesFor({ [domain]: `export const s = () => self.postMessage('hi');\n` }, domain),
     ).toEqual(['platform']);
+  });
+
+  it('requires an effect that subscribes to return its cleanup', () => {
+    const control = 'example/src/controls/Panel.tsx';
+    const check = (statement, hook = 'useEffect') => {
+      const source = `import * as React from 'react';\nimport { ${hook} } from 'react';\nexport const usePanel = (n, s, f) => { ${statement} };\n`;
+      return rulesFor({ [control]: source }, control);
+    };
+    for (const statement of [
+      `useEffect(() => { n.addEventListener('x', f); }, [n, f]);`,
+      `useEffect(() => { if (s) s.subscribe(f); });`,
+      `React.useEffect(() => { s?.watch(f); return; });`,
+      `useEffect(function () { s.observe(n); });`,
+      `useEffect(() => { setInterval(f, 100); });`,
+      `useEffect(() => { s.subscribe(() => { return f(); }); });`,
+      `useEffect(() => { if (!n) return undefined; n.addEventListener('x', f); return void 0; });`,
+      `useEffect(() => n.addEventListener('x', f), [n, f]);`,
+      `useEffect(() => void s.subscribe(f), [s, f]);`,
+      `useEffect(() => setInterval(f, 100), [f]);`,
+    ])
+      expect(check(statement), statement).toEqual(['effect-cleanup']);
+    expect(
+      check(`useLayoutEffect(() => { n.addEventListener('x', f); });`, 'useLayoutEffect'),
+    ).toEqual(['effect-cleanup']);
+    for (const statement of [
+      `useEffect(() => s.subscribe(f), [s, f]);`,
+      `useEffect(() => { if (!n) return; n.addEventListener('x', f); return () => n.removeEventListener('x', f); });`,
+      `useEffect(() => { n.focus(); }, [n]);`,
+      `useEffect(() => { f(() => s.subscribe(f)); });`,
+      `useEffect(() => { f(s.watch('name')); s.observe(3); });`,
+      `s.subscribe(f);`,
+    ])
+      expect(check(statement), statement).toEqual([]);
   });
 
   it('restricts which React symbols presentation may import across every syntax form', () => {

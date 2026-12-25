@@ -157,7 +157,9 @@
     "crypto",
     "globalThis",
     "self",
-    "process"
+    "process",
+    "console",
+    "matchMedia"
   ],
   "markupAttributes": ["className", "style", "dangerouslySetInnerHTML"],
   "htmlEntry": "example/index.html",

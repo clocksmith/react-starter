@@ -35,6 +35,8 @@ export const Strings = {
   accountA: 'Use account A',
   accountB: 'Use account B',
   demo: 'Example app with synthetic accounts',
+  localWorkspace: 'Open local workspace',
+  localWorkspaceDetail: 'Local workspace — no server sign-in.',
   rejectNext: 'Reject next completion',
   loseNext: 'Lose next response',
   failureArmed: 'Failure simulation is ready for the next completion.',

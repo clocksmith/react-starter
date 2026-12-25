@@ -180,6 +180,66 @@ function collectBlockDeclarations(statements, out) {
   }
 }
 
+const EFFECT_HOOKS = new Set(['useEffect', 'useLayoutEffect', 'useInsertionEffect']);
+const SUBSCRIBING_CALLS = new Set([
+  'addEventListener',
+  'subscribe',
+  'watch',
+  'observe',
+  'setInterval',
+]);
+/** Of those, the calls whose own result cannot stop them. */
+const NO_CLEANUP_RESULT = new Set(['addEventListener', 'observe', 'setInterval']);
+const calledName = (callee) =>
+  callee?.type === 'Identifier'
+    ? callee.name
+    : /^(?:Optional)?MemberExpression$/.test(callee?.type) && !callee.computed
+      ? callee.property.name
+      : null;
+
+/** The name of a subscribing call. `form.watch('name')`, with only plain values, reads a field. */
+function subscribingCall(node) {
+  if (node?.type !== 'CallExpression' && node?.type !== 'OptionalCallExpression') return null;
+  const name = calledName(node.callee);
+  const readsValue = node.arguments.every((argument) => /^\w+Literal$/.test(argument.type));
+  return SUBSCRIBING_CALLS.has(name) && !readsValue ? name : null;
+}
+
+const isNoValue = (node) =>
+  !node ||
+  (node.type === 'Identifier' && node.name === 'undefined') ||
+  (node.type === 'UnaryExpression' && node.operator === 'void');
+
+/**
+ * The subscribing call in an effect that never returns a cleanup, or null. It reads an effect
+ * function written in place, not functions nested inside it, and asks only that some value is
+ * returned: a branch without a cleanup, or a cleanup that stops nothing, is left to review.
+ */
+function uncleanedSubscription(effect) {
+  if (!/^(?:Arrow)?Function(?:Expression)?$/.test(effect?.type)) return null;
+  if (effect.body.type !== 'BlockStatement') {
+    const voided = isNoValue(effect.body);
+    const name = subscribingCall(voided ? effect.body.argument : effect.body);
+    return voided || NO_CLEANUP_RESULT.has(name) ? name : null;
+  }
+  let subscribes = null;
+  let returnsValue = false;
+  const visit = (node) => {
+    if (!node || typeof node.type !== 'string') return;
+    if (/Function|^ObjectMethod$|^Class/.test(node.type)) return;
+    if (node.type === 'ReturnStatement' && !isNoValue(node.argument)) returnsValue = true;
+    subscribes ??= subscribingCall(node);
+    for (const [key, value] of Object.entries(node)) {
+      if (SKIP_AST_KEYS.has(key)) continue;
+      for (const child of Array.isArray(value) ? value : [value]) {
+        if (child && typeof child === 'object') visit(child);
+      }
+    }
+  };
+  visit(effect.body);
+  return returnsValue ? null : subscribes;
+}
+
 function isDeclaredInScopes(name, scopes) {
   for (let i = scopes.length - 1; i >= 0; i -= 1) {
     if (scopes[i].has(name)) return true;
@@ -222,6 +282,7 @@ export function inspectSource(code, file) {
   const intrinsicElements = [];
   const markupAttributes = [];
   const unboundIdentifiers = [];
+  const uncleanedEffects = [];
   const scopes = [];
 
   const recordModule = (specifier, kind, names = [], hasWildcardOrDefault = false) => {
@@ -362,6 +423,10 @@ export function inspectSource(code, file) {
         break;
       }
       case 'CallExpression': {
+        if (EFFECT_HOOKS.has(calledName(node.callee))) {
+          const name = uncleanedSubscription(node.arguments[0]);
+          if (name) uncleanedEffects.push(name);
+        }
         const isImport = node.callee.type === 'Import';
         const isRequire = node.callee.type === 'Identifier' && node.callee.name === 'require';
         if (isImport || isRequire) {
@@ -468,6 +533,7 @@ export function inspectSource(code, file) {
     intrinsicElements,
     markupAttributes,
     unboundIdentifiers,
+    uncleanedEffects,
   };
 }
 
@@ -648,6 +714,14 @@ export function checkArchitecture({ root, policy }) {
 
     for (const kind of facts.unresolvable) {
       report(file, 'unresolvable-import', `A ${kind} with a computed path cannot be checked.`);
+    }
+
+    for (const name of new Set(facts.uncleanedEffects)) {
+      report(
+        file,
+        'effect-cleanup',
+        `An effect calls "${name}" and returns no cleanup. Return the function that stops it.`,
+      );
     }
 
     for (const ref of facts.moduleReferences) {

@@ -67,7 +67,9 @@ From state to screen:
   position. The shipped fields and grid write to the DOM only when the outside value differs from
   what the field holds; `useFollowBottom` keeps a scroller where the reader left it.
 - Listeners on `document` or `window` read the newest props through `useLatest`, and every effect
-  that subscribes returns its cleanup.
+  that subscribes returns its cleanup. The boundary check refuses an effect that calls
+  `addEventListener`, `subscribe`, `watch`, `observe` or `setInterval` in its own body and
+  never returns a value; a branch that forgets its cleanup is left to review.
 - After every `await`, ignore a response that is no longer the latest one asked for.
 - When a screen sends requests and also reloads its list, keep server records in one map by id
   and unanswered requests in another that points at the same ids. Compute what is shown, and
