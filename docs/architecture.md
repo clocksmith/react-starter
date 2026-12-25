@@ -26,17 +26,19 @@ infrastructure owns reconciliation. Add orchestration only when a business rule 
 
 Who may import what:
 
-| Layer          | May import                                        | External packages                                                                           |
-| -------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| core           | core                                              | none                                                                                        |
-| ui             | ui                                                | `react`                                                                                     |
-| domain         | core, domain                                      | none                                                                                        |
-| application    | core, domain, application                         | none                                                                                        |
-| infrastructure | core, domain, infrastructure                      | none                                                                                        |
-| presentation   | core, ui, domain, application, presentation, l10n | `react` (`createContext`, hooks and `ReactNode` type only)                                  |
-| composition    | everything                                        | `react` (`Fragment`, `StrictMode`, `createContext`, hooks, `ReactNode`), `react-dom/client` |
-| design         | ui, design                                        | none                                                                                        |
-| l10n           | core, l10n                                        | none                                                                                        |
+| Layer          | May import                                                            | External packages                                                                           |
+| -------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| core           | core                                                                  | none                                                                                        |
+| ui             | ui                                                                    | `react`                                                                                     |
+| domain         | core, domain                                                          | none                                                                                        |
+| application    | core, domain, application                                             | none                                                                                        |
+| infrastructure | core, domain, infrastructure, services                                | none                                                                                        |
+| presentation   | core, ui, domain, application, presentation, controls, services, l10n | `react` (`createContext`, hooks and `ReactNode` type only)                                  |
+| controls       | ui, controls                                                          | `react`                                                                                     |
+| services       | core, services                                                        | none                                                                                        |
+| composition    | everything                                                            | `react` (`Fragment`, `StrictMode`, `createContext`, hooks, `ReactNode`), `react-dom/client` |
+| design         | ui, design                                                            | none                                                                                        |
+| l10n           | core, l10n                                                            | none                                                                                        |
 
 ## What the checker enforces
 
