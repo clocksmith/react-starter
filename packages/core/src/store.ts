@@ -26,6 +26,7 @@ export function createStore<T>(initial: T): Store<T> {
       let failed = false;
       let firstError: unknown;
       for (const listener of [...listeners]) {
+        if (!listeners.has(listener)) continue;
         try {
           listener();
         } catch (error) {
@@ -50,6 +51,7 @@ export function createStore<T>(initial: T): Store<T> {
 export type StopSignal = {
   readonly aborted: boolean;
   addEventListener(type: 'abort', listener: () => void, options?: { once?: boolean }): void;
+  removeEventListener(type: 'abort', listener: () => void): void;
 };
 
 export type FollowAfterLoadOptions<Snapshot, Event> = {
@@ -59,7 +61,10 @@ export type FollowAfterLoadOptions<Snapshot, Event> = {
   readonly subscribe: (listener: (event: Event) => void) => () => void;
   readonly onSnapshot: (snapshot: Snapshot) => void;
   readonly onEvent: (event: Event) => void;
-  /** Called when `load` rejects or throws. Following has already stopped by then. */
+  /**
+   * Called when `load` rejects or throws, or when applying the snapshot or a held event throws.
+   * Following has already stopped by then.
+   */
   readonly onError?: (error: unknown) => void;
   /** Aborting it is the same as calling the returned `stop`. */
   readonly signal?: StopSignal;
@@ -72,6 +77,9 @@ export type FollowAfterLoadOptions<Snapshot, Event> = {
  *
  * Returns `stop`. After `stop` no callback runs again, including for a load still in flight, so
  * starting a second follow after stopping the first can never show the first one's late result.
+ *
+ * If applying the snapshot or a held event throws, following stops and `onError` gets the error;
+ * without an `onError` it is left unhandled so that it is still reported.
  */
 export function followAfterLoad<Snapshot, Event>(
   options: FollowAfterLoadOptions<Snapshot, Event>,
@@ -84,6 +92,7 @@ export function followAfterLoad<Snapshot, Event>(
     if (stopped) return;
     stopped = true;
     held = null;
+    signal?.removeEventListener('abort', stop);
     unsubscribe?.();
   };
   if (signal?.aborted) return stop;
@@ -111,11 +120,17 @@ export function followAfterLoad<Snapshot, Event>(
   loading.then(
     (snapshot) => {
       if (stopped) return;
-      onSnapshot(snapshot);
-      // By index: an event raised while replaying joins the end of the queue and keeps its place.
-      const queue = held ?? [];
-      for (let i = 0; i < queue.length && !stopped; i += 1) onEvent(queue[i] as Event);
-      held = null;
+      try {
+        onSnapshot(snapshot);
+        // By index: an event raised while replaying joins the end of the queue and keeps its place.
+        const queue = held ?? [];
+        for (let i = 0; i < queue.length && !stopped; i += 1) onEvent(queue[i] as Event);
+        held = null;
+      } catch (error) {
+        stop();
+        if (!onError) throw error;
+        onError(error);
+      }
     },
     (error: unknown) => {
       if (stopped) return;

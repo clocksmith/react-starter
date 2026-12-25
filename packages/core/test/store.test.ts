@@ -30,6 +30,16 @@ describe('createStore', () => {
     expect(calls).toEqual(['first', 'second', 'second']);
   });
 
+  it('does not call a listener removed by an earlier one in the same notification', () => {
+    const store = createStore(0);
+    const removed = vi.fn();
+    let stop: () => void = () => {};
+    store.subscribe(() => stop());
+    stop = store.subscribe(removed);
+    store.set(1);
+    expect(removed).not.toHaveBeenCalled();
+  });
+
   it('tells every listener when one throws, then rethrows the first error', () => {
     const store = createStore(0);
     const calls: string[] = [];
@@ -182,6 +192,58 @@ describe('followAfterLoad', () => {
     expect(onError.mock.calls).toEqual([[failure]]);
     expect(h.listeners.size).toBe(0);
     expect(stop).toBeTypeOf('function');
+  });
+
+  it('releases its abort listener when stopped, so a long-lived signal does not collect them', () => {
+    const { signal } = new AbortController();
+    const added = vi.spyOn(signal, 'addEventListener');
+    const removed = vi.spyOn(signal, 'removeEventListener');
+    followAfterLoad({ ...harness().options, signal })();
+    expect(added).toHaveBeenCalledTimes(1);
+    expect(removed).toHaveBeenCalledWith('abort', added.mock.calls[0]![1]);
+  });
+
+  it('stops following when the snapshot cannot be applied, and reports that error', async () => {
+    const h = harness();
+    const onError = vi.fn();
+    const failure = new Error('snapshot boom');
+    followAfterLoad({
+      ...h.options,
+      onSnapshot: () => {
+        throw failure;
+      },
+      onError,
+    });
+    h.emit('held');
+    h.resolve(['a']);
+    await h.settled();
+    await Promise.resolve();
+    expect(onError.mock.calls).toEqual([[failure]]);
+    expect(h.seen).toEqual([]);
+    expect(h.listeners.size).toBe(0);
+  });
+
+  it('leaves that error unhandled, and so reported, when there is no onError', async () => {
+    const h = harness();
+    const runner = process.listeners('unhandledRejection');
+    const reported: string[] = [];
+    process.removeAllListeners('unhandledRejection');
+    process.on('unhandledRejection', (error) => reported.push((error as Error).message));
+    try {
+      followAfterLoad({
+        ...h.options,
+        onSnapshot: () => {
+          throw new Error('snapshot boom');
+        },
+      });
+      h.resolve(['a']);
+      await h.settled();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    } finally {
+      process.removeAllListeners('unhandledRejection');
+      for (const listener of runner) process.on('unhandledRejection', listener);
+    }
+    expect(reported).toEqual(['snapshot boom']);
   });
 
   it('stops on an abort signal, and does not start when already aborted', async () => {

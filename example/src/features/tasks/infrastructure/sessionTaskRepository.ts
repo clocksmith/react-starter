@@ -85,10 +85,21 @@ export class SessionTaskRepository implements TaskRepository {
     if (this.#closed) throw new AppFailure('sessionExpired');
   }
 
+  /**
+   * Never throws. A view that fails must not stop a request from being sent, leave it pending, or
+   * hide the change from other views; its error is reported as an unhandled rejection.
+   */
   #emit(): void {
     if (!this.#active) return;
     this.#version++;
-    for (const listener of [...this.#listeners]) listener();
+    for (const listener of [...this.#listeners]) {
+      if (!this.#listeners.has(listener)) continue;
+      try {
+        listener();
+      } catch (error) {
+        void Promise.reject(error);
+      }
+    }
   }
 
   #watch(onChange: () => void, ensureLoaded: () => void): () => void {
