@@ -144,4 +144,4 @@ checks do and do not prove.
 
 ## Inspiration
 
-Thanks to [@oclbdk](https://github.com/oclbdk) for inspiration.
+Inspired by [@oclbdk](https://github.com/oclbdk) and clocksmash, which shaped the structure and direction of this starter.
