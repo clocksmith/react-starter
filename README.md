@@ -142,6 +142,7 @@ a scope removes any chance of installing someone else's package by mistake.
 See [the architecture contract](docs/architecture.md) for ownership, lifecycle rules and what the
 checks do and do not prove.
 
-## Inspiration
+## Influences
 
-Inspired by [@oclbdk](https://github.com/oclbdk) and clocksmash, which shaped the structure and direction of this starter.
+- Inspired by [@oclbdk](https://github.com/oclbdk) and clocksmash, which shaped the structure and
+  direction of this starter.
