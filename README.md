@@ -69,72 +69,13 @@ Safe mock adapters remain explicit; they do not authenticate real users.
 
 ## How it compares with the vanilla starter
 
-One controlled comparison was run with the
-[vanilla starter](https://github.com/clocksmith/vanilla-web-starter). The task: build a shared
-panel editor, then make two requested changes. At each step, a fresh Claude Sonnet 5.5 agent
-picked up the submitted code without seeing the previous agent’s conversation. Hidden automated
-tests decided whether a run could move on: 66 checks after the build, 84 after the first change,
-and 94 after the second. All four runs of each starter passed all three steps.
+React offers strict TypeScript, familiar components, React Compiler and conventional npm package
+interop. The vanilla alternative runs directly in the browser without a build step or runtime
+dependencies. Both passed every hidden check in our controlled panel-editor study. Vanilla
+shipped less JavaScript and used fewer generated lines and tokens; neither established a general
+working-speed or correctness advantage.
 
-Four runs per starter. The numbers are listed; judge the differences yourself.
-
-| Measure                                                  | Vanilla median |     mean | 75th pct | React median |     mean | 75th pct |
-| -------------------------------------------------------- | -------------: | -------: | -------: | -----------: | -------: | -------: |
-| **What the agent wrote, whole app (three steps summed)** |                |          |          |              |          |          |
-| Output tokens                                            |          64.2k |    64.4k |    67.1k |        71.7k |    72.1k |    73.0k |
-| All tokens processed, cached ones included               |          1.33M |    1.48M |    1.51M |        1.82M |    1.71M |    1.97M |
-| Lines added                                              |          1,307 |    1,306 |    1,329 |        1,729 |    1,727 |    1,764 |
-| Agent turns                                              |             31 |     32.5 |       33 |         35.5 |       35 |     37.8 |
-| Agent working time                                       |       15.7 min | 15.8 min | 16.6 min |     15.7 min | 15.9 min | 16.4 min |
-| Cost                                                     |          $1.51 |    $1.52 |    $1.56 |        $1.65 |    $1.68 |    $1.71 |
-| **What the agent wrote, by step**                        |                |          |          |              |          |          |
-| Build: output tokens                                     |          30.1k |    30.6k |    32.0k |        33.2k |    33.3k |    35.8k |
-| Build: lines added                                       |            876 |      878 |      898 |        1,155 |    1,154 |    1,192 |
-| First change: output tokens                              |          20.9k |    20.9k |    22.0k |        23.5k |    23.0k |    23.9k |
-| First change: lines added                                |            264 |      262 |      271 |          328 |      330 |      342 |
-| Second change: output tokens                             |          12.9k |    12.8k |    13.2k |        15.7k |    15.8k |    16.5k |
-| Second change: lines added                               |            165 |      167 |      172 |          243 |      243 |      257 |
-| **What ships, finished app**                             |                |          |          |              |          |          |
-| JavaScript, gzipped                                      |        10.7 KB |  10.6 KB |  10.8 KB |      76.4 KB |  76.4 KB |  76.6 KB |
-| JavaScript, uncompressed                                 |        27.3 KB |  26.9 KB |  27.4 KB |     244.5 KB | 244.5 KB | 245.0 KB |
-| Everything, gzipped                                      |        14.0 KB |  13.4 KB |  14.1 KB |      79.4 KB |  79.4 KB |  79.5 KB |
-| **How it runs, finished app**                            |                |          |          |              |          |          |
-| Time until ready, cold load                              |       143.4 ms | 145.4 ms | 156.3 ms |     199.2 ms | 195.8 ms | 200.9 ms |
-| Typing delay on a slowed CPU, 75th-percentile keystroke  |        29.8 ms |  29.7 ms |  29.9 ms |      29.5 ms |  29.8 ms |  30.0 ms |
-| Typing delay on a slowed CPU, 95th-percentile keystroke  |        32.9 ms |  33.0 ms |  33.2 ms |      33.2 ms |  33.2 ms |  33.3 ms |
-| JavaScript heap after the timing run                     |        3.10 MB |  3.09 MB |  3.11 MB |      4.37 MB |  4.37 MB |  4.40 MB |
-| Event listeners attached                                 |             32 |       32 |       32 |          246 |      246 |      246 |
-| DOM nodes                                                |            371 |      382 |      395 |          344 |      340 |      348 |
-
-The 75th percentile is taken across the four runs, so it sits close to the second-highest run.
-The study also set thresholds before the run: JavaScript size met its threshold, and cold-load
-time and output tokens did not.
-
-- Across the three steps the agent wrote 1,645 to 1,804 lines for React and 1,263 to 1,348 for
-  vanilla, and 68.2k to 76.9k output tokens against 59.6k to 69.3k. Vanilla was cheaper in three
-  of the four matched pairs.
-- The 65.7 KB gap in gzipped JavaScript stayed the same while each app grew by 1.2 KB across the
-  two changes. That points to a fixed cost of React’s runtime, so it matters less as an app grows.
-- React’s cold-load times (181 to 204 ms) and vanilla’s (132 to 163 ms) did not overlap. Typing
-  delay was within half a millisecond.
-- React rendered about 7% fewer DOM nodes for the same app.
-
-Hold these against the result:
-
-- The benchmark bundled and minified the vanilla app with esbuild before measuring it. The vanilla
-  starter has no build step of its own. This starter was built by its own Vite pipeline.
-- Vanilla was timed first in every pair, so an effect of order cannot be ruled out.
-- One model, one app, desktop Chromium, and four runs per starter. The agent’s working time was
-  recorded on a machine under other load.
-- An [earlier round](https://github.com/clocksmith/gamma/blob/218562e48e7626ccd5cd86385a2b9bb93e80913c/projects/ui_default_bench/stage1/RESULT.md)
-  on a different task went the other way at the first step. This starter passed it in 3 of 3 runs
-  and that week’s plain JavaScript vanilla starter in 0 of 3. No React run finished all three
-  steps. Three runs cannot separate the starters.
-
-[Method and the thresholds set before the run](https://github.com/clocksmith/gamma/blob/3d2f628a8a3f5b03d7c373d5c538bdc12e09bbf5/projects/ui_default_bench/stage2/RESULT.md) ·
-[every run’s numbers](https://github.com/clocksmith/gamma/blob/2703df060206841d786820cbe613f3403002241f/projects/ui_default_bench/stage2/RUN-STATS.md)
-
-A [second comparison](https://github.com/clocksmith/gamma/tree/main/projects/ui_default_bench/stage3) on a new task is set up and has not run.
+[Read the technical case for React, measured results and limits](docs/comparison.md).
 
 ## Consume from another app
 
@@ -200,3 +141,7 @@ a scope removes any chance of installing someone else's package by mistake.
 
 See [the architecture contract](docs/architecture.md) for ownership, lifecycle rules and what the
 checks do and do not prove.
+
+## Inspiration
+
+Thanks to [@oclbdk](https://github.com/oclbdk) for inspiration.
