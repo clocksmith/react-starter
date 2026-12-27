@@ -101,9 +101,11 @@ it('historical benchmark tables match the pinned receipts, not current builds', 
   expect(text).toContain(
     '/blob/4b19454a27344829a5a9e1be491a31977ed2cd09/projects/ui_default_bench/stage2/pilots/unbundled/',
   );
+  expect(table('Offline gzip size reference')).toEqual({
+    'JavaScript, median KB': ['32.6', '76.4'],
+  });
   expect(table('Pilot measure')).toEqual({
     'Timing runs': ['12', '12'],
-    'Gzip JS, median KB': ['32.6', '76.4'],
     'Cold ready, median ms': ['160.5', '210.9'],
     'Typing p75, median ms': ['29.4', '29.7'],
   });

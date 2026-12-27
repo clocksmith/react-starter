@@ -144,9 +144,15 @@ balanced variant ordering, and measured the following:
 | Pilot measure         | Vanilla unbundled | React |
 | --------------------- | ----------------: | ----: |
 | Timing runs           |                12 |    12 |
-| Gzip JS, median KB    |              32.6 |  76.4 |
 | Cold ready, median ms |             160.5 | 210.9 |
 | Typing p75, median ms |              29.4 |  29.7 |
+
+The pilot server did not compress responses. For size reference, the separately gzipped vanilla
+module files were summed offline and compared with the Stage 2 React bundle median:
+
+| Offline gzip size reference | Vanilla unbundled | React (Stage 2) |
+| --------------------------- | ----------------: | --------------: |
+| JavaScript, median KB       |              32.6 |            76.4 |
 
 More individual requests can matter over a remote network; the pilot ran locally. The
 original comparison always timed vanilla first, used one model, one editor task, desktop
