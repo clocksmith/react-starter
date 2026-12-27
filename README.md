@@ -1,11 +1,16 @@
 # React starter
 
-A complete React application template: reusable **core** and **ui**, one feature-driven task
-journey, and replaceable authentication, persistence, transport and recovery plugins.
-State and lifecycle use React's built-in hooks; no extra state library.
+A production application template in React 19 and strict TypeScript: reusable core and UI packages,
+accessible components, explicit session lifetimes, and replaceable application adapters.
 
-The project targets Node **22**, React **19** (with React Compiler enabled in Vite) and TypeScript in strict mode. `.nvmrc` records the
-Node pin; `package-lock.json` records dependency resolution.
+The bet: React's battle-tested component model and ecosystem are worth the dependencies and build
+step when a growing app can use them. A developer or coding agent can use familiar JSX, hooks, libraries and
+tools instead of learning a new rendering runtime. Type checks catch contract mistakes before the
+browser runs the app. React is established; this template is still small. [Compare the starters,
+their tradeoffs and the evidence](docs/comparison.md).
+
+The project targets Node 22, React 19 with React Compiler enabled in Vite, and strict TypeScript.
+`.nvmrc` records the Node pin; `package-lock.json` records dependency resolution.
 
 | Location        | Owns                                                                                                                                                    |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -19,12 +24,23 @@ example uses built-in React hooks (`useContext`, `useEffect`, `useState`, `useSy
 with task reconciliation in plain TypeScript infrastructure; see
 [React hooks and query caches](docs/architecture.md#react-hooks-and-query-caches) for the rules.
 
-## Run and verify
+## Run a real application template
 
 ```sh
+git clone https://github.com/clocksmith/react-starter.git
+cd react-starter
 npm ci
-bash tool/check.sh     # the full gate
 npm run dev            # build the packages, then serve the example
+```
+
+Open the URL printed by Vite. Choose sample account A or B, complete a task, reload to see saved
+data, switch accounts to discard the private view, and simulate rejection or lost responses to
+exercise recovery. Use sample data only: the included identities are not credential authentication.
+
+## Verify
+
+```sh
+bash tool/check.sh     # the full gate
 ```
 
 `tool/check.sh` runs, in order: Prettier, the TypeScript build of all three workspaces, a type
@@ -67,15 +83,39 @@ unsent private drafts. Local persistence is single-tab reference behavior, not a
 Safe mock adapters remain explicit; they do not authenticate real users.
 [Read the plugin guide, including the HTTP wire contract and setup](docs/plugins.md).
 
-## How it compares with the vanilla starter
+## The same app, built by an agent on each starter
 
-React offers strict TypeScript, familiar components, React Compiler and conventional npm package
-interop. The vanilla alternative runs directly in the browser without a build step or runtime
-dependencies. Both passed every hidden check in our controlled panel-editor study. Vanilla
-shipped less JavaScript and used fewer generated lines and tokens; neither established a general
-working-speed or correctness advantage.
+| Measure (median unless noted)           |    React |  Vanilla |
+| --------------------------------------- | -------: | -------: |
+| Runs passing every hidden check         |   4 of 4 |   4 of 4 |
+| Lines the agent wrote                   |    1,729 |    1,307 |
+| Output tokens                           |   71,654 |   64,226 |
+| JavaScript shipped, bundled and gzipped | 76,404 B | 10,708 B |
+| Cold readiness, bundled                 | 199.2 ms | 143.4 ms |
+| Typing delay (p75)                      |  29.5 ms |  29.8 ms |
+| DOM nodes                               |      344 |      371 |
 
-[Read the technical case for React, measured results and limits](docs/comparison.md).
+Vanilla shipped much less JavaScript and needed less generated code on this panel editor.
+React rendered fewer DOM nodes. Both passed every hidden check; working time and typing delay
+did not meaningfully separate them. The study used earlier starter commits, a single model and
+a single small app, and bundled vanilla even though its starter has no build step. The unbundled
+pilot was also favorable to vanilla's cold readiness. [Every run, method and limits](docs/comparison.md).
+
+## The usual reasons to pick vanilla
+
+| Reason to pick vanilla                       | Why pick React instead                                                                                                                                              |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No dependencies, no build step               | React adds npm, compilation and maintenance, but offers an established ecosystem of components, routing, state tools and build tools.                               |
+| The browser runs the source directly         | Strict TypeScript checks parameter and return contracts before execution. The package builds generate declarations from the implementation.                         |
+| Explicit DOM updates and teardown            | React components describe the view; React reconciles it. Session ownership and effect cleanup still need deliberate design.                                         |
+| A small local runtime to read in one sitting | JSX and hooks are common conventions with extensive documentation, existing code and a familiar onboarding path.                                                    |
+| Less JavaScript shipped                      | The small-app study favored vanilla. React's runtime cost may be worthwhile when existing components and integrations matter.                                       |
+| Browser APIs rather than framework APIs      | React components interoperate with a large library ecosystem. Vite and npm provide conventional tooling, and React frameworks offer server rendering and hydration. |
+
+This starter includes React Compiler through Vite and conventional npm package entries. It does
+not include a router, a query library or a server-rendering framework: add them only when the
+application needs them. The full-sized comparison remains open. [The technical case for React,
+the full comparison and evidence](docs/comparison.md).
 
 ## Consume from another app
 
@@ -85,8 +125,8 @@ depend on them by path from a sibling checkout:
 ```json
 {
   "dependencies": {
-    "@react-starter/core": "file:../react_starter/packages/core",
-    "@react-starter/ui": "file:../react_starter/packages/ui"
+    "@react-starter/core": "file:../react-starter/packages/core",
+    "@react-starter/ui": "file:../react-starter/packages/ui"
   }
 }
 ```
@@ -141,6 +181,13 @@ a scope removes any chance of installing someone else's package by mistake.
 
 See [the architecture contract](docs/architecture.md) for ownership, lifecycle rules and what the
 checks do and do not prove.
+
+## Docs
+
+- [Plugin guide](docs/plugins.md): authentication, persistence, transport, recovery and the HTTP contract.
+- [Comparison](docs/comparison.md): why React, the measured results, and limits.
+- [Architecture](docs/architecture.md): ownership and lifecycle rules.
+- [UI controls](packages/ui/README.md): components, hooks and usage.
 
 ## Influences
 
