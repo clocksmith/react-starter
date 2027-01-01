@@ -284,7 +284,7 @@ describe('SessionTaskRepository', () => {
 });
 
 /**
- * The rules in docs/architecture.md, "Requests in flight and a reloaded list": server records and
+ * The rules in docs/architecture.doc.jsonl, "Requests in flight and a reloaded list": server records and
  * unanswered requests are kept apart, share one key, and are combined only when read.
  */
 describe('SessionTaskRepository: a reloaded list and a request that is not yet answered', () => {

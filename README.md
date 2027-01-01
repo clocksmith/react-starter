@@ -7,7 +7,7 @@ The bet: React's battle-tested component model and ecosystem are worth the depen
 step when a growing app can use them. A developer or coding agent can use familiar JSX, hooks, libraries and
 tools instead of learning a new rendering runtime. Type checks catch contract mistakes before the
 browser runs the app. React is established; this template is still small. [Compare the starters,
-their tradeoffs and the evidence](docs/comparison.md).
+their tradeoffs and the evidence](docs/comparison.doc.jsonl).
 
 The project targets Node 22, React 19 with React Compiler enabled in Vite, and strict TypeScript.
 `.nvmrc` records the Node pin; `package-lock.json` records dependency resolution.
@@ -22,7 +22,7 @@ The project targets Node 22, React 19 with React Compiler enabled in Vite, and s
 Neither package depends on a state or query library, and `core` does not depend on React. The
 example uses built-in React hooks (`useContext`, `useEffect`, `useState`, `useSyncExternalStore`)
 with task reconciliation in plain TypeScript infrastructure; see
-[React hooks and query caches](docs/architecture.md#react-hooks-and-query-caches) for the rules.
+[React hooks and query caches](docs/architecture.doc.jsonl) for the rules.
 
 ## Run a real application template
 
@@ -81,7 +81,7 @@ starter itself. It is separate from the comparison below.
 The browser demo **saves synthetic task data across reloads**, not credentials, sign-in state or
 unsent private drafts. Local persistence is single-tab reference behavior, not a secure database.
 Safe mock adapters remain explicit; they do not authenticate real users.
-[Read the plugin guide, including the HTTP wire contract and setup](docs/plugins.md).
+[Read the plugin guide, including the HTTP wire contract and setup](docs/plugins.doc.jsonl).
 
 ## The same app, built by an agent on each starter
 
@@ -99,7 +99,7 @@ Vanilla shipped much less JavaScript and needed less generated code on this pane
 React rendered fewer DOM nodes. Both passed every hidden check; working time and typing delay
 did not meaningfully separate them. The study used earlier starter commits, a single model and
 a single small app, and bundled vanilla even though its starter has no build step. The unbundled
-pilot was also favorable to vanilla's cold readiness. [Every run, method and limits](docs/comparison.md).
+pilot was also favorable to vanilla's cold readiness. [Every run, method and limits](docs/comparison.doc.jsonl).
 
 ## The usual reasons to pick vanilla
 
@@ -115,7 +115,7 @@ pilot was also favorable to vanilla's cold readiness. [Every run, method and lim
 This starter includes React Compiler through Vite and conventional npm package entries. It does
 not include a router, a query library or a server-rendering framework: add them only when the
 application needs them. The full-sized comparison remains open. [The technical case for React,
-the full comparison and evidence](docs/comparison.md).
+the full comparison and evidence](docs/comparison.doc.jsonl).
 
 ## Consume from another app
 
@@ -179,14 +179,14 @@ a scope removes any chance of installing someone else's package by mistake.
 - There is no URL router; navigation is state inside the session boundary.
 - There is no production sign-in, server or storage.
 
-See [the architecture contract](docs/architecture.md) for ownership, lifecycle rules and what the
+See [the architecture contract](docs/architecture.doc.jsonl) for ownership, lifecycle rules and what the
 checks do and do not prove.
 
 ## Docs
 
-- [Plugin guide](docs/plugins.md): authentication, persistence, transport, recovery and the HTTP contract.
-- [Comparison](docs/comparison.md): why React, the measured results, and limits.
-- [Architecture](docs/architecture.md): ownership and lifecycle rules.
+- [Plugin guide](docs/plugins.doc.jsonl): authentication, persistence, transport, recovery and the HTTP contract.
+- [Comparison](docs/comparison.doc.jsonl): why React, the measured results, and limits.
+- [Architecture](docs/architecture.doc.jsonl): ownership and lifecycle rules.
 - [UI controls](packages/ui/README.md): components, hooks and usage.
 
 ## Influences

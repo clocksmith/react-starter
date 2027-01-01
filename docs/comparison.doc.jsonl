@@ -1,0 +1,188 @@
+{"type":"document","version":1,"sha256":"3a60a1ea2f08ab861a1c91be4e62403d0a1fed028f7574881e192bad814551fb","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Why React, and how it compares with plain DOM"}
+{"type":"break"}
+{"type":"text","text":"The [vanilla-web-starter](https://github.com/clocksmith/vanilla-web-starter) is our"}
+{"type":"text","text":"zero-build, zero-dependency alternative. Both are complete application templates, with replaceable"}
+{"type":"text","text":"authentication, persistence, transport and recovery; neither includes production authentication or"}
+{"type":"text","text":"a database. Choose the runtime for the app rather than mistaking those shared capabilities for a"}
+{"type":"text","text":"framework advantage."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Why React when a coding agent writes the code"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Type checks before browser execution.** The [shared compiler settings](../tsconfig.base.json)"}
+{"type":"text","text":"  enable strict TypeScript, unchecked-index checks, override checks, unused-variable checks and"}
+{"type":"text","text":"  more. The gate runs `tsc -b` for all workspaces and a separate no-emit type check for tests."}
+{"type":"text","text":"  Package builds emit declarations from implementation. The vanilla starter instead checks JavaScript"}
+{"type":"text","text":"  syntax and the exported names of its optional, handwritten declarations; it does not type-check"}
+{"type":"text","text":"  implementation or prove declaration signatures match. Types catch a class of mistakes early, but"}
+{"type":"text","text":"  neither a type checker nor a test suite proves program correctness."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**A familiar component model.** JSX, component props, hooks, keys and context are established"}
+{"type":"text","text":"  conventions rather than new APIs to learn. A component declares what to render; React reconciles"}
+{"type":"text","text":"  the tree. The vanilla alternative tells an agent exactly which nodes to create or mutate and"}
+{"type":"text","text":"  explicitly owns their resources. Familiarity is a plausible React advantage for teams and agents"}
+{"type":"text","text":"  already using React, not a measured productivity advantage here."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Composition without a bespoke rendering protocol.** Consumers can compose ordinary React"}
+{"type":"text","text":"  components with the starter's controls, and pass content and callbacks through them. Use"}
+{"type":"text","text":"  `useStoreSelector` for a state slice and `useOwned` for an object that needs cleanup. The documented"}
+{"type":"text","text":"  [lifecycle contract](architecture.md#lifecycle-rules) and StrictMode tests protect shipped examples;"}
+{"type":"text","text":"  React does not automatically clean up an arbitrary subscription or make every effect safe."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**A real compiler and test pipeline.** The [Vite configuration](../example/vite.config.ts) uses"}
+{"type":"text","text":"  the React plugin with `babel-plugin-react-compiler` enabled. The compiler can optimize"}
+{"type":"text","text":"  eligible components without manually memoizing every expression. It is not evidence that React"}
+{"type":"text","text":"  is faster. Vitest supports Node and jsdom component tests, and the full gate additionally drives"}
+{"type":"text","text":"  the built app in Chromium; vanilla runs its DOM and control tests in Chromium directly."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Portable package boundaries.** The two private packages expose built JavaScript and generated"}
+{"type":"text","text":"  declaration entries through npm manifests. The"}
+{"type":"text","text":"  [independent consumer check](../tool/verify_consumer.mjs) packs them, installs them in a throwaway"}
+{"type":"text","text":"  project, type-checks the consumer, renders components to static markup and refuses private"}
+{"type":"text","text":"  imports. This is useful for a React or npm-based project. It does not establish SSR hydration,"}
+{"type":"text","text":"  production routing or React Native support for these DOM controls."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**The wider React ecosystem.** A consuming app can adopt compatible third-party components and"}
+{"type":"text","text":"  React-based routing, server-rendering or data-fetching tools when needed. They are not included"}
+{"type":"text","text":"  in this starter. Vanilla apps can use standard web components and native DOM APIs instead."}
+{"type":"text","text":"  Both approaches have integration and maintenance costs; a React dependency is only worth adding"}
+{"type":"text","text":"  for a concrete need."}
+{"type":"break"}
+{"type":"text","text":"These are choices about tooling, ownership and interoperability. The measured small-app comparison"}
+{"type":"text","text":"below did not establish a working-speed or correctness win for React."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What is actually in each starter"}
+{"type":"break"}
+{"type":"text","text":"The React versions below are the exact resolutions in [package-lock.json](../package-lock.json),"}
+{"type":"text","text":"not latest-version claims. The package source counts are physical lines (including blank lines and"}
+{"type":"text","text":"comments, excluding tests, CSS and build outputs). React counts its own authored TypeScript and"}
+{"type":"text","text":"TSX, not the external React implementation. Vanilla counts its own authored JavaScript modules,"}
+{"type":"text","text":"including its DOM runtime."}
+{"type":"break"}
+{"type":"columns","cells":[" Source or tool              ","  React "]}
+{"type":"alignment","cells":[" --------------------------- "," -----: "]}
+{"type":"row","cells":[" Core source lines           ","    611 "]}
+{"type":"row","cells":[" UI source lines             ","  1,460 "]}
+{"type":"row","cells":[" Total package source lines  ","  2,071 "]}
+{"type":"row","cells":[" React                       "," 19.3.1 "]}
+{"type":"row","cells":[" React DOM                   "," 19.3.1 "]}
+{"type":"row","cells":[" TypeScript                  ","  7.0.2 "]}
+{"type":"row","cells":[" Vite                        ","  8.3.8 "]}
+{"type":"row","cells":[" Vite React plugin           ","  6.3.0 "]}
+{"type":"row","cells":[" Vitest                      ","  5.1.1 "]}
+{"type":"row","cells":[" React Compiler Babel plugin ","  1.0.0 "]}
+{"type":"break"}
+{"type":"columns","cells":[" Pinned vanilla source      "," Lines "]}
+{"type":"alignment","cells":[" -------------------------- "," ----: "]}
+{"type":"row","cells":[" Core source lines          ","   523 "]}
+{"type":"row","cells":[" DOM source lines           ","   886 "]}
+{"type":"row","cells":[" UI source lines            "," 1,096 "]}
+{"type":"row","cells":[" Total package source lines "," 2,505 "]}
+{"type":"break"}
+{"type":"text","text":"The vanilla counts and architectural facts refer to"}
+{"type":"text","text":"[vanilla commit 7587a01001d11cd936758241ceba8b48bc11eeee](https://github.com/clocksmith/vanilla-web-starter/tree/7587a01001d11cd936758241ceba8b48bc11eeee),"}
+{"type":"text","text":"not a live checkout during React CI. The React count test reads the live local source and lockfile;"}
+{"type":"text","text":"the historical comparison tables are checked against pinned values without contacting GitHub."}
+{"type":"text","text":"Source lines are not shipped bytes, and the React source count does not include framework code."}
+{"type":"break"}
+{"type":"text","text":"Both use a machine-readable architecture policy and a boundary checker: classified source roots,"}
+{"type":"text","text":"explicit layer dependencies, public module entries, no cross-feature imports or cycles, and"}
+{"type":"text","text":"restrictions on platform access and markup ownership. See the"}
+{"type":"text","text":"[React checker](../tool/check_boundaries.mjs) and"}
+{"type":"text","text":"[pinned vanilla checker](https://github.com/clocksmith/vanilla-web-starter/blob/7587a01001d11cd936758241ceba8b48bc11eeee/tool/check_boundaries.mjs)."}
+{"type":"text","text":"React's parser checks imports and React symbol use; vanilla's dependency-free checker inspects"}
+{"type":"text","text":"plain module syntax. Neither proves semantic ownership or every cleanup path. Both gate pushes"}
+{"type":"text","text":"and pull requests, with Chromium explicitly required in CI."}
+{"type":"break"}
+{"type":"text","text":"Vanilla's tradeoffs deserve equal weight. The authored modules run directly in the browser, with"}
+{"type":"text","text":"no npm installation, compiler, bundler or external runtime dependency. React has a lockfile and"}
+{"type":"text","text":"reproducible installation but still requires maintaining and updating that dependency graph. Vanilla"}
+{"type":"text","text":"has an explicit [MIT license](https://github.com/clocksmith/vanilla-web-starter/blob/7587a01001d11cd936758241ceba8b48bc11eeee/LICENSE);"}
+{"type":"text","text":"this React starter has no explicit repository license file. Its public visibility does not imply"}
+{"type":"text","text":"equivalent reuse permissions."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"How it compares with vanilla"}
+{"type":"break"}
+{"type":"text","text":"The controlled Stage 2 panel-editor study used earlier starter revisions, vanilla `b4ec520b`"}
+{"type":"text","text":"and React `a93843f2`, not the current trees. A fresh Claude Sonnet 5.5 agent took over at each"}
+{"type":"text","text":"of three steps without the prior conversation. The hidden gates and survival counts were:"}
+{"type":"break"}
+{"type":"columns","cells":[" Historical gate       "," Checks or passed chains "]}
+{"type":"alignment","cells":[" --------------------- "," ----------------------: "]}
+{"type":"row","cells":[" Build checks          ","                      66 "]}
+{"type":"row","cells":[" First change checks   ","                      84 "]}
+{"type":"row","cells":[" Second change checks  ","                      94 "]}
+{"type":"row","cells":[" Vanilla chains passed ","                     4/4 "]}
+{"type":"row","cells":[" React chains passed   ","                     4/4 "]}
+{"type":"break"}
+{"type":"text","text":"All results below are medians across matched runs, copied from the pinned study receipts. Agent"}
+{"type":"text","text":"metrics sum the three steps per surviving app; browser metrics measure the finished app, not this"}
+{"type":"text","text":"repository's current example."}
+{"type":"break"}
+{"type":"columns","cells":[" Measure                ","   Vanilla ","     React "]}
+{"type":"alignment","cells":[" ---------------------- "," --------: "," --------: "]}
+{"type":"row","cells":[" Output tokens          ","    64,226 ","    71,654 "]}
+{"type":"row","cells":[" Total processed tokens "," 1,329,492 "," 1,815,902 "]}
+{"type":"row","cells":[" Lines added            ","     1,307 ","     1,729 "]}
+{"type":"row","cells":[" Agent working seconds  ","     944.0 ","     942.6 "]}
+{"type":"row","cells":[" Agent cost (USD)       ","      1.51 ","      1.65 "]}
+{"type":"row","cells":[" JavaScript, gzip bytes ","    10,708 ","    76,404 "]}
+{"type":"row","cells":[" JavaScript, raw bytes  ","    27,346 ","   244,516 "]}
+{"type":"row","cells":[" Total gzip bytes       ","    14,044 ","    79,392 "]}
+{"type":"row","cells":[" Cold ready (ms)        ","     143.4 ","     199.2 "]}
+{"type":"row","cells":[" Typing delay p75 (ms)  ","      29.8 ","      29.5 "]}
+{"type":"row","cells":[" Typing delay p95 (ms)  ","      32.9 ","      33.2 "]}
+{"type":"row","cells":[" JS heap (MB)           ","      3.10 ","      4.37 "]}
+{"type":"row","cells":[" Event listeners        ","        32 ","       246 "]}
+{"type":"row","cells":[" DOM nodes              ","       371 ","       344 "]}
+{"type":"break"}
+{"type":"text","text":"React produced fewer DOM nodes and had similar measured typing delays, working time and pass"}
+{"type":"text","text":"rates. Vanilla wrote fewer lines and output tokens, shipped considerably less JavaScript and"}
+{"type":"text","text":"was ready sooner. Only the shipped-JavaScript size advantage cleared the primary paired"}
+{"type":"text","text":"size/speed/token bars relevant to these statements; cold readiness and output tokens missed"}
+{"type":"text","text":"their preset minimums. The separate per-step working-time result for the second change cleared"}
+{"type":"text","text":"its bar, but was measured under concurrent load. A small sample is not evidence of equivalence."}
+{"type":"break"}
+{"type":"text","text":"The sealed study bundled and minified vanilla using esbuild even though its actual starter has"}
+{"type":"text","text":"no build step. The subsequent **unbundled pilot** used the same apps outside the sealed study,"}
+{"type":"text","text":"balanced variant ordering, and measured the following:"}
+{"type":"break"}
+{"type":"columns","cells":[" Pilot measure         "," Vanilla unbundled "," React "]}
+{"type":"alignment","cells":[" --------------------- "," ----------------: "," ----: "]}
+{"type":"row","cells":[" Timing runs           ","                12 ","    12 "]}
+{"type":"row","cells":[" Cold ready, median ms ","             160.5 "," 210.9 "]}
+{"type":"row","cells":[" Typing p75, median ms ","              29.4 ","  29.7 "]}
+{"type":"break"}
+{"type":"text","text":"The pilot server did not compress responses. For size reference, the separately gzipped vanilla"}
+{"type":"text","text":"module files were summed offline and compared with the Stage 2 React bundle median:"}
+{"type":"break"}
+{"type":"columns","cells":[" Offline gzip size reference "," Vanilla unbundled "," React (Stage 2) "]}
+{"type":"alignment","cells":[" --------------------------- "," ----------------: "," --------------: "]}
+{"type":"row","cells":[" JavaScript, median KB       ","              32.6 ","            76.4 "]}
+{"type":"break"}
+{"type":"text","text":"More individual requests can matter over a remote network; the pilot ran locally. The"}
+{"type":"text","text":"original comparison always timed vanilla first, used one model, one editor task, desktop"}
+{"type":"text","text":"Chromium and few runs. The prototype editor is not a representative large application."}
+{"type":"text","text":"The earlier Stage 1 study used another task and older starter revisions: React passed the first"}
+{"type":"text","text":"step in all assigned runs while plain JavaScript vanilla passed none, but no React chain"}
+{"type":"text","text":"finished all steps. Neither study establishes a general React or vanilla reliability advantage."}
+{"type":"break"}
+{"type":"text","text":"[Method, thresholds and starter revisions](https://github.com/clocksmith/gamma/blob/3d2f628a8a3f5b03d7c373d5c538bdc12e09bbf5/projects/ui_default_bench/stage2/RESULT.md) ·"}
+{"type":"text","text":"[Every run, means and percentiles](https://github.com/clocksmith/gamma/blob/2703df060206841d786820cbe613f3403002241f/projects/ui_default_bench/stage2/RUN-STATS.md) ·"}
+{"type":"text","text":"[Unbundled pilot](https://github.com/clocksmith/gamma/blob/4b19454a27344829a5a9e1be491a31977ed2cd09/projects/ui_default_bench/stage2/pilots/unbundled/README.md) ·"}
+{"type":"text","text":"[Earlier study](https://github.com/clocksmith/gamma/blob/218562e48e7626ccd5cd86385a2b9bb93e80913c/projects/ui_default_bench/stage1/RESULT.md)"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Full-sized apps"}
+{"type":"break"}
+{"type":"text","text":"The Reploid Poolday chat port provides a useful caution. An early direct-DOM build retained nodes"}
+{"type":"text","text":"and listeners during repeated conversation switches; the React build did not. A later direct-DOM"}
+{"type":"text","text":"build also stopped growing during the test and held fewer listeners. The application commits differ in"}
+{"type":"text","text":"more than rendering libraries, so this is a concrete regression and repair, not a controlled"}
+{"type":"text","text":"framework verdict."}
+{"type":"break"}
+{"type":"text","text":"[Poolday case study](https://github.com/clocksmith/gamma/blob/4b19454a27344829a5a9e1be491a31977ed2cd09/projects/ui_default_bench/case_study_reploid/README.md)"}
+{"type":"break"}
+{"type":"text","text":"No controlled full-sized-app comparison is established by these results. A useful next experiment"}
+{"type":"text","text":"would give fresh agents an existing multi-screen app on each starter, ask them to fix matched"}
+{"type":"text","text":"regressions, and measure verified success, code changes, maintenance cost, responsiveness and"}
+{"type":"text","text":"retained resources."}
+{"type":"break"}
+{"type":"field","key":"My recommendation","space":" ","value":"use React when strict TypeScript, existing React code and conventional"}
+{"type":"text","text":"component/package interoperability are material to the product. Use vanilla when dependency-free"}
+{"type":"text","text":"delivery, direct browser execution and a small shipped footprint matter more. Neither is a"}
+{"type":"text","text":"substitute for sound session ownership, explicit adapter boundaries and behavioral tests."}

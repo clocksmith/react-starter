@@ -5,21 +5,20 @@ import { expect, it } from 'vitest';
 
 const root = new URL('../../', import.meta.url);
 const read = (file) => readFileSync(new URL(file, root), 'utf8');
-const text = read('docs/comparison.md');
+const text = read('docs/comparison.doc.jsonl');
+const records = text
+  .trimEnd()
+  .split('\n')
+  .map((line) => JSON.parse(line));
 const table = (heading) => {
-  const lines = text.split('\n');
-  const start = lines.findIndex(
-    (line) => line.startsWith('|') && line.split('|')[1].trim() === heading,
+  const start = records.findIndex(
+    (record) => record.type === 'columns' && record.cells[0].trim() === heading,
   );
   expect(start, heading).toBeGreaterThanOrEqual(0);
+  expect(records[start + 1].type).toBe('alignment');
   const rows = [];
-  for (let i = start + 2; i < lines.length && lines[i].startsWith('|'); i += 1) {
-    rows.push(
-      lines[i]
-        .split('|')
-        .slice(1, -1)
-        .map((cell) => cell.trim()),
-    );
+  for (let i = start + 2; records[i]?.type === 'row'; i += 1) {
+    rows.push(records[i].cells.map((cell) => cell.trim()));
   }
   return Object.fromEntries(rows.map(([label, ...values]) => [label, values]));
 };

@@ -1,0 +1,93 @@
+{"type":"document","version":1,"sha256":"6373ab2ae4eb38f7e34a49e3ea88ebe99e9df17bdb94bd31c5cf89671a8dbda0","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Production-template plugins"}
+{"type":"break"}
+{"type":"text","text":"The same application works with local demo data, deterministic test adapters, or services supplied at"}
+{"type":"text","text":"composition. Keep the domain contract and design-system components; replace the adapter, not the"}
+{"type":"text","text":"screen. No additional dependency or code generation is required."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Run locally"}
+{"type":"break"}
+{"type":"text","text":"Run `npm ci` and `npm run dev`. Choose account A or B, complete a task, simulate rejected writes or"}
+{"type":"text","text":"lost responses, switch accounts, and reload. The default browser setup saves demo tasks and retry"}
+{"type":"text","text":"receipts as an account-scoped/versioned snapshot. Reopening an account restores its committed tasks;"}
+{"type":"text","text":"sign-in and unsent drafts are not saved. One browser tab owns local mutations. Do not put confidential"}
+{"type":"text","text":"records, access tokens, keys, or passwords in the demo store. Clear the `react-starter/demo-tasks/v1:`"}
+{"type":"text","text":"keys in browser storage to reset the demo."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Composition points"}
+{"type":"break"}
+{"type":"text","text":"The app entry is `example/src/main.tsx`, which renders `StarterRoot`. Supply"}
+{"type":"text","text":"`createServices` to replace the browser defaults. The four plugin seams are:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Auth:** `AuthPlugin` in `app/auth.ts`. Choices are display labels; `prepare(session)` is the"}
+{"type":"text","text":"  verification/initialization hook. It runs inside the serialized session transition before private"}
+{"type":"text","text":"  UI appears. `demoAuth` permits synthetic A/B only. `localWorkspaceAuth` provides a single guest"}
+{"type":"text","text":"  workspace with no server sign-in. Server identity verification, credential revocation and cleanup"}
+{"type":"text","text":"  belong in a real auth implementation; register session cleanup and guard async responses."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Persistence:** `TaskPersistence` in feature infrastructure, with synchronous account-scoped"}
+{"type":"text","text":"  `load` and `save` of a single snapshot. Browser storage stores both a completed record and its"}
+{"type":"text","text":"  operation receipt in one write. Errors surface through recovery, not a silent memory fallback."}
+{"type":"text","text":"  Omit persistence in `createDemoServices()` for deterministic in-memory tests. Server storage and"}
+{"type":"text","text":"  transactional writes belong to a real transport/backend."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Transport:** `TaskApi`, supplied as a factory for the active session. The local adapter can"}
+{"type":"text","text":"  simulate rejection and response loss. `createHttpTaskApi(session)` supplies the real HTTP client."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Recovery:** `SessionTaskRepository` owns revision-aware reconciliation, in-flight drafts,"}
+{"type":"text","text":"  retry with the same operation ID, and cleanup. A replacement repository must satisfy the"}
+{"type":"text","text":"  feature's `TaskRepository` contract including stable snapshots and `close()`."}
+{"type":"break"}
+{"type":"text","text":"For example, local-only without browser persistence:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"tsx"}
+{"type":"code","text":"import { localWorkspaceAuth } from './app/auth';"}
+{"type":"code","text":"import { createDemoServices, StarterRoot } from './app/StarterRoot';"}
+{"type":"code","text":""}
+{"type":"code","text":"<StarterRoot createServices={() => createDemoServices({ auth: localWorkspaceAuth })} />;"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"text","text":"To connect a real service, supply an app-owned auth implementation and use:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"tsx"}
+{"type":"code","text":"import { createAppServices, StarterRoot } from './app/StarterRoot';"}
+{"type":"code","text":"import { createHttpTaskApi } from './features/tasks/infrastructure/httpTaskApi';"}
+{"type":"code","text":""}
+{"type":"code","text":"// realAuth: AuthPlugin supplied by the application's verified sign-in integration"}
+{"type":"code","text":"<StarterRoot"}
+{"type":"code","text":"  createServices={() =>"}
+{"type":"code","text":"    createAppServices({"}
+{"type":"code","text":"      auth: realAuth,"}
+{"type":"code","text":"      transport: (session) => createHttpTaskApi(session),"}
+{"type":"code","text":"    })"}
+{"type":"code","text":"  }"}
+{"type":"code","text":"/>;"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"HTTP contract"}
+{"type":"break"}
+{"type":"text","text":"The client expects a same-origin backend with an authenticated session cookie (e.g. an"}
+{"type":"text","text":"HttpOnly/Secure/SameSite-protected cookie). It sends no claimed account ID. The backend must"}
+{"type":"text","text":"authenticate and authorize every route, protect mutations against CSRF, enforce version and"}
+{"type":"text","text":"idempotency rules, and validate payloads. The template does not ship or provision an identity"}
+{"type":"text","text":"provider, database or production server."}
+{"type":"break"}
+{"type":"columns","cells":[" Request                        "," Expected response                                                       "]}
+{"type":"alignment","cells":[" ------------------------------ "," ----------------------------------------------------------------------- "]}
+{"type":"row","cells":[" `GET /api/tasks`               "," JSON array of Task objects                                              "]}
+{"type":"row","cells":[" `GET /api/tasks/:id`           "," JSON Task                                                               "]}
+{"type":"row","cells":[" `POST /api/tasks/:id/complete` "," JSON Task; JSON body `{note}`, headers `If-Match` and `Idempotency-Key` "]}
+{"type":"break"}
+{"type":"text","text":"A Task has string `id`, `title`, `versionToken`, `note`; nonnegative integer `revision`;"}
+{"type":"text","text":"boolean `completed`. The backend must bind idempotency receipts to the authenticated account,"}
+{"type":"text","text":"operation ID and original payload/precondition; retry returns the same result, never a second"}
+{"type":"text","text":"write. A successful completion must return the requested ID, completed state, exact note,"}
+{"type":"text","text":"new nonempty version token, and revision advanced beyond the original request. An HTTP 200"}
+{"type":"text","text":"without that acknowledgment is uncertain, not success. The repository retains the original note,"}
+{"type":"text","text":"precondition and operation ID for retry. Status 401 maps to unauthenticated, 403 to forbidden, 409/412 to conflict, 400/404/422 to"}
+{"type":"text","text":"validation, 408/429/5xx and network failure to unavailable. Session or repository closure aborts"}
+{"type":"text","text":"requests and ignores late results. Each request has a 15-second total deadline (configurable with"}
+{"type":"text","text":"`timeoutMs`), including response headers and JSON body. A timeout aborts that request, clears its"}
+{"type":"text","text":"timer/listener and maps to unavailable, leaving an uncertain completion eligible for the same"}
+{"type":"text","text":"operation retry. Network cancellation is not proof that a write did not happen."}
+{"type":"break"}
+{"type":"text","text":"The local reference and HTTP adapter tests exercise the client contract. Real sign-in, authorization,"}
+{"type":"text","text":"multi-device persistence, security, and platform behavior must be verified against the chosen"}
+{"type":"text","text":"backend and deployment. No benchmark or comparative advantage is asserted by adding these plugins."}

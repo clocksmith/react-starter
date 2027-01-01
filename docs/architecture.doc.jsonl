@@ -1,0 +1,211 @@
+{"type":"document","version":1,"sha256":"6648b163c385b19e5693a3b90b5e32798a229bc3438886f74d2c6df0231c8c43","eol":"\n"}
+{"type":"heading","level":1,"space":" ","title":"Architecture contract"}
+{"type":"break"}
+{"type":"text","text":"**Status:** Canonical ownership and lifecycle contract for this starter. The task reference is"}
+{"type":"text","text":"implemented with synthetic accounts, persistent local demo records, an in-memory test mode and a"}
+{"type":"text","text":"same-origin HTTP client adapter. Real authentication, server authorization and production storage"}
+{"type":"text","text":"require a backend; no demo account or client-side session handle proves identity. See the"}
+{"type":"text","text":"[plugin contract](plugins.md)."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Enforced ownership"}
+{"type":"break"}
+{"type":"columns","cells":[" Boundary                 "," Path                                                                    "," Allowed responsibility                                                                     "]}
+{"type":"alignment","cells":[" ------------------------ "," ----------------------------------------------------------------------- "," ------------------------------------------------------------------------------------------ "]}
+{"type":"row","cells":[" Domain                   "," `example/src/features/*/domain/`                                        "," Types and repository contracts. No React, no platform APIs                                 "]}
+{"type":"row","cells":[" Application, when needed "," `example/src/features/*/application/`, `example/src/application/`       "," Business operations over domain contracts, never concrete adapters                         "]}
+{"type":"row","cells":[" Infrastructure           "," `example/src/features/*/infrastructure/`                                "," API adapters, persistence, repository reconciliation. No React                             "]}
+{"type":"row","cells":[" Presentation             "," `example/src/features/*/presentation/`                                  "," Hooks that project repository state, local drafts, and screens composed from ui components "]}
+{"type":"row","cells":[" Services                 "," `example/src/services/`                                                 "," Service clients and modules supplied to the app, plain JS or TS; used as given             "]}
+{"type":"row","cells":[" App components           "," `example/src/controls/`, `example/src/features/*/controls/`             "," Components only this app needs, with their own stylesheets                                 "]}
+{"type":"row","cells":[" Composition              "," `example/src/app/`, `example/src/main.tsx`, `example/src/vite-env.d.ts` "," Service creation, context providers, the session gate, navigation, bootstrap               "]}
+{"type":"row","cells":[" Design system            "," `packages/ui/`, `example/src/design_system/`                            "," Visual components, layout, tokens, interaction and accessibility; app branding             "]}
+{"type":"row","cells":[" Shared domain utilities  "," `packages/core/`                                                        "," Sessions, failures, diagnostics, store, load-then-follow, undo history                     "]}
+{"type":"row","cells":[" Localization             "," `example/src/l10n/`                                                     "," Labels and safe failure-to-text mapping                                                    "]}
+{"type":"break"}
+{"type":"field","key":"The task flow needs no application layer today","space":" ","value":"presentation calls the repository contract and"}
+{"type":"text","text":"infrastructure owns reconciliation. Add orchestration only when a business rule requires it."}
+{"type":"break"}
+{"type":"text","text":"Who may import what:"}
+{"type":"break"}
+{"type":"columns","cells":[" Layer          "," May import                                                            "," External packages                                                                           "]}
+{"type":"alignment","cells":[" -------------- "," --------------------------------------------------------------------- "," ------------------------------------------------------------------------------------------- "]}
+{"type":"row","cells":[" core           "," core                                                                  "," none                                                                                        "]}
+{"type":"row","cells":[" ui             "," ui                                                                    "," `react`                                                                                     "]}
+{"type":"row","cells":[" domain         "," core, domain                                                          "," none                                                                                        "]}
+{"type":"row","cells":[" application    "," core, domain, application                                             "," none                                                                                        "]}
+{"type":"row","cells":[" infrastructure "," core, domain, infrastructure, services                                "," none                                                                                        "]}
+{"type":"row","cells":[" presentation   "," core, ui, domain, application, presentation, controls, services, l10n "," `react` (`createContext`, hooks and `ReactNode` type only)                                  "]}
+{"type":"row","cells":[" controls       "," ui, controls                                                          "," `react`                                                                                     "]}
+{"type":"row","cells":[" services       "," core, services                                                        "," none                                                                                        "]}
+{"type":"row","cells":[" composition    "," everything                                                            "," `react` (`Fragment`, `StrictMode`, `createContext`, hooks, `ReactNode`), `react-dom/client` "]}
+{"type":"row","cells":[" design         "," ui, design                                                            "," none                                                                                        "]}
+{"type":"row","cells":[" l10n           "," core, l10n                                                            "," none                                                                                        "]}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"What the checker enforces"}
+{"type":"break"}
+{"type":"text","text":"`tool/architecture.json` is the machine-readable policy. `tool/check_boundaries.mjs` parses every"}
+{"type":"text","text":"file under the source roots and checks each import, re-export, dynamic import, `require` and"}
+{"type":"text","text":"`import()` type. It rejects:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"a file that belongs to no layer, or to more than one;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"a layer importing a layer it may not depend on, including type-only imports;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"one feature importing another;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"an external package that is not allowlisted for the layer;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"reaching into a package past its public entry, by name or by relative path;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"an import that does not resolve, or whose path is computed;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"dependency cycles between files;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"source symlinks, which are rejected and not followed;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"HTML elements, `className`, `style` or `dangerouslySetInnerHTML` outside the ui package, so"}
+{"type":"text","text":"  feature code supplies content and never layout values, plus `.css` files in app source roots or"}
+{"type":"text","text":"  `<style>` / inline `style=` attributes in `example/index.html` (`packages/ui/styles.css` owns styles);"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"an effect that subscribes (`addEventListener`, `subscribe`, `watch`, `observe`, `setInterval`)"}
+{"type":"text","text":"  and never returns"}
+{"type":"text","text":"  a cleanup;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"platform globals (`window`, `document`, `globalThis`, unbound `self`, `fetch`, storage, `Worker`,"}
+{"type":"text","text":"  `BroadcastChannel`, `crypto`, `console` and others) outside infrastructure and composition, checked with"}
+{"type":"text","text":"  lexical scope tracking so parameter shadowing cannot mask globals elsewhere in a file;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"React imports beyond hooks and types in presentation across all syntax forms (static, namespace,"}
+{"type":"text","text":"  default, dynamic `import()`, `require`, re-exports and `import()` types), so markup cannot be"}
+{"type":"text","text":"  built by hand there;"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"package manifests that drift from the policy: dependencies, peer dependencies, public entries"}
+{"type":"text","text":"  and the workspace list."}
+{"type":"break"}
+{"type":"text","text":"These are syntactic, deterministic checks. They are not a security sandbox, and they cannot prove"}
+{"type":"text","text":"that business logic sits in the right layer. Review owns business meaning; behaviour tests own"}
+{"type":"text","text":"observable correctness. Do not add exemptions to accommodate misplaced code: change the policy"}
+{"type":"text","text":"and this document together when deliberately moving a boundary."}
+{"type":"break"}
+{"type":"text","text":"`tool/test/check_boundaries.test.mjs` holds the negative fixtures. Each one breaks a single rule"}
+{"type":"text","text":"in a minimal tree and asserts that exactly that rule fires."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Lifecycle rules"}
+{"type":"break"}
+{"type":"text","text":"**Sessions.** `SessionCoordinator` owns the account boundary. A switch revokes the current handle"}
+{"type":"text","text":"synchronously, runs its cleanups in reverse order, and publishes only the latest request. A"}
+{"type":"text","text":"failed cleanup leaves the app in a failed state with no account exposed, and the switch can be"}
+{"type":"text","text":"retried. A `SessionKey` identifies one activation: signing in to the same account again is a new"}
+{"type":"text","text":"session. Keys compare by object identity and expose a string `id` for React keys."}
+{"type":"break"}
+{"type":"text","text":"**After every await.** Work that crosses an `await` checks the session before it publishes or"}
+{"type":"text","text":"mutates. A response that arrives after an account switch is dropped; a write in flight rejects"}
+{"type":"text","text":"with `sessionExpired`."}
+{"type":"break"}
+{"type":"text","text":"**The session gate.** `SessionGate` renders the private subtree under a React `key` taken from the"}
+{"type":"text","text":"session key. A new session unmounts everything below, including navigation and unsent drafts, so"}
+{"type":"text","text":"no state of one account can appear in another."}
+{"type":"break"}
+{"type":"text","text":"**Composition.** `ServicesProvider` supplies the coordinator and adapters; tests supply their own."}
+{"type":"text","text":"`SessionScope` creates the concrete repository for a session and closes it when the session ends."}
+{"type":"text","text":"Both it and `StarterRoot` create their objects inside an effect and hold them in state, because"}
+{"type":"text","text":"React may mount, unmount and mount again in development and an object created during render"}
+{"type":"text","text":"would be closed while still in use."}
+{"type":"break"}
+{"type":"text","text":"**External state.** The coordinator and the repository expose `subscribe`/`watch` and a snapshot."}
+{"type":"text","text":"New state lives in a `createStore` and components read slices with `useStoreSelector`; `useOwned` owns per-mount objects and `followAfterLoad` orders a snapshot and its events. The session and task state shown here predate those helpers: components read them with `useSyncExternalStore`. A snapshot is the same object until the state"}
+{"type":"text","text":"it describes changes; returning a fresh object each time would re-render without end."}
+{"type":"break"}
+{"type":"text","text":"**Writes.** A completion is optimistic and carries an operation id and the server's precondition"}
+{"type":"text","text":"token. A second tap while one is in flight shares its outcome and sends nothing. `complete` always"}
+{"type":"text","text":"returns a rejected promise on failure rather than throwing synchronously, so callers handle one error"}
+{"type":"text","text":"path. A rejected write rolls back. An uncertain outcome (the response was lost) keeps the"}
+{"type":"text","text":"operation, makes the form read-only, and offers a retry of the same operation, which the server"}
+{"type":"text","text":"treats as idempotent. A list fetched before a write cannot regress the result of that write."}
+{"type":"break"}
+{"type":"text","text":"**Diagnostics.** Events carry an operation, an outcome, a failure category and a duration,"}
+{"type":"text","text":"nothing else. The serializer copies only those fields, so free text cannot be smuggled in. A"}
+{"type":"text","text":"failing sink never interrupts a user operation."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Requests in flight and a reloaded list"}
+{"type":"break"}
+{"type":"text","text":"Any screen that sends a request and also reloads its list from the server holds two kinds of"}
+{"type":"field","key":"fact","space":" ","value":"what the server last said, and what was asked and not yet answered. The usual fault is to"}
+{"type":"text","text":"keep them as two lists of items, add an item to a \"pending\" list when a request is sent, and"}
+{"type":"text","text":"then meet the same item again in the reloaded list. It is then shown or counted twice, or the"}
+{"type":"text","text":"pending copy is never removed, or it is removed for the wrong item. Keep them apart and join them"}
+{"type":"text","text":"by key:"}
+{"type":"break"}
+{"type":"startCode","indent":"","marker":"```","language":"ts"}
+{"type":"code","text":"// What the server last said, by id. Only server responses write here."}
+{"type":"code","text":"const confirmed = new Map<string, Item>();"}
+{"type":"code","text":"// What was asked and not yet answered, by the id of the item it changes. Only sending a request"}
+{"type":"code","text":"// adds an entry, and only that request's own outcome or a server record that settles it removes it."}
+{"type":"code","text":"const requests = new Map<string, Request>();"}
+{"type":"code","text":""}
+{"type":"code","text":"// What the screen shows is computed from both on every read. It is never stored."}
+{"type":"code","text":"function shown(): readonly ShownItem[] {"}
+{"type":"code","text":"  return [...confirmed.values()].map((item) => {"}
+{"type":"code","text":"    const request = requests.get(item.id);"}
+{"type":"code","text":"    return request"}
+{"type":"code","text":"      ? { ...applyRequest(item, request), pending: true }"}
+{"type":"code","text":"      : { ...item, pending: false };"}
+{"type":"code","text":"  });"}
+{"type":"code","text":"}"}
+{"type":"endCode","marker":"```"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**One entry per key.** An item appears once in `confirmed`, and a request points at its item by"}
+{"type":"text","text":"  the same id. There is no list of pending items: a pending item is a confirmed item that has a"}
+{"type":"text","text":"  request. If one item can have several requests, key `requests` by request id and store the item"}
+{"type":"text","text":"  id in each."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**Derive, do not copy.** The shown list, every count and every total are computed from"}
+{"type":"text","text":"  `confirmed` and `requests` together. Never add the length of one to the other, and never write"}
+{"type":"text","text":"  an optimistic value into `confirmed`. A rollback is then only \"delete the request\"."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**A reloaded list replaces `confirmed` and nothing else.** It does not clear `requests`. After"}
+{"type":"text","text":"  it lands, check each request against the server record with the same id: if the record already"}
+{"type":"text","text":"  shows the request's result, the request is over; if it does not, the request stays and is still"}
+{"type":"text","text":"  applied on top; if the item is gone, end the request and tell the user."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**A list can be older than a request.** A list asked for before a request was sent, or before"}
+{"type":"text","text":"  it was answered, must not undo it. Compare a revision the server supplies, or count requests and"}
+{"type":"text","text":"  refuse membership from a list that started under an earlier count."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**A response ends its own request and only that one.** Find it by id, not by position and not"}
+{"type":"text","text":"  by \"the last one sent\". Success stores the returned record in `confirmed` and deletes the"}
+{"type":"text","text":"  request. A definite refusal deletes the request. A lost response keeps it, so the same operation"}
+{"type":"text","text":"  id can be sent again and the server can recognise the repeat."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**An item created here has no server id yet.** Give the request a client-made key, send it with"}
+{"type":"text","text":"  the request, and have the response or the reloaded list say which server id it became. Without"}
+{"type":"text","text":"  that the new item cannot be matched and will appear twice."}
+{"type":"break"}
+{"type":"text","text":"`SessionTaskRepository` is the worked case: `#confirmed` and `#operations` are the two maps,"}
+{"type":"text","text":"`snapshot` computes what is shown, `#merge` is the check after a server record arrives, and"}
+{"type":"text","text":"`#mutationGeneration` guards an older list. The group \"a reloaded list and a request that is not"}
+{"type":"text","text":"yet answered\" in `example/test/taskRepository.test.ts` runs each order of arrival; write the same"}
+{"type":"text","text":"tests for a new feature before its screen. The example has no create or delete, so the last rule"}
+{"type":"text","text":"and \"the item is gone\" are not exercised there."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"Accessibility baseline"}
+{"type":"break"}
+{"type":"text","text":"Controls are native buttons and form fields with visible focus. Sizes are in `rem`, so the"}
+{"type":"text","text":"interface follows the user's text size. Loading uses a labelled progress element. Errors and"}
+{"type":"text","text":"notices appear in live regions that are present before any message, so they are announced"}
+{"type":"text","text":"without moving focus. When one page replaces another, `PageSurface` moves focus to the new page's"}
+{"type":"text","text":"title if the pressed control went away with the old page; an app that builds pages from"}
+{"type":"text","text":"`SplitLayout` must move focus itself. Decorative marks are hidden from assistive technology. The component tests assert roles, names and keyboard operation; they do not replace testing with a"}
+{"type":"text","text":"real screen reader."}
+{"type":"break"}
+{"type":"heading","level":2,"space":" ","title":"React hooks and query caches"}
+{"type":"break"}
+{"type":"text","text":"The starter uses only React's built-in hooks, with a narrow role for each:"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**`useContext` (dependency injection only):** supplies `ServicesContext`,"}
+{"type":"text","text":"  `TaskRepositoryContext` and `NoticeContext`, never reactive domain state."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**`useEffect` (StrictMode-safe lifecycle and cleanup):** creates and disposes"}
+{"type":"text","text":"  `SessionCoordinator`, `SessionTaskRepository` and notice timers. Screens never fetch data inside"}
+{"type":"text","text":"  `useEffect`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**`useState` (ephemeral UI state and effect-owned instances):** holds in-session routes, unsent"}
+{"type":"text","text":"  drafts, notice text and references to objects created in `useEffect`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"**`useSyncExternalStore` (all server and session state):** subscribes to coordinator and"}
+{"type":"text","text":"  repository snapshots, guarded by `session.key` so stale session data is never returned."}
+{"type":"break"}
+{"type":"text","text":"The starter does not bundle a query library such as TanStack Query (`useQuery`):"}
+{"type":"break"}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Keeping `packages/core` and feature `infrastructure` plain TypeScript avoids any dependency on a"}
+{"type":"text","text":"  state or query library and lets reconciliation run directly in Node without React or a"}
+{"type":"text","text":"  `QueryClient`."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Optimistic writes, operation IDs, precondition tokens, uncertain-outcome retry locking,"}
+{"type":"text","text":"  stale-list protection and post-`await` `session.requireActive()` checks live together in"}
+{"type":"text","text":"  `SessionTaskRepository` rather than inside UI mutation callbacks."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Account switches revoke the `SessionHandle`, tear down `SessionScope` and unmount the subtree"}
+{"type":"text","text":"  below `SessionGate`, eliminating global cache leakage between accounts."}
+{"type":"item","indent":"","marker":"-","space":" ","text":"Consuming apps that add a query library for read-heavy endpoints should create a fresh"}
+{"type":"text","text":"  `QueryClient` inside the subtree guarded by `example/src/app/SessionGate.tsx` (a local"}
+{"type":"text","text":"  composition pattern, not a package export) while keeping session-checked write and idempotency"}
+{"type":"text","text":"  invariants in `infrastructure`."}

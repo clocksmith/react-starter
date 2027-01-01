@@ -6,7 +6,7 @@ idiomatic to React.
 
 ## Architecture
 
-- Follow the ownership and lifecycle rules in the [architecture contract](docs/architecture.md).
+- Follow the ownership and lifecycle rules in the [architecture contract](docs/architecture.doc.jsonl).
 - `packages/core` is plain TypeScript: session lifecycle, typed failures, safe diagnostics, a store,
   load-then-follow and undo history. It
   imports no React, no state library, no transport client and no app feature.
@@ -15,7 +15,7 @@ idiomatic to React.
 - The example owns task models, repository reconciliation, transport adapters, context
   composition, the session gate and navigation.
 - State uses React's built-in hooks only (no state or query library); see
-  [React hooks and query caches](docs/architecture.md#react-hooks-and-query-caches) for the per-hook
+  [React hooks and query caches](docs/architecture.doc.jsonl) for the per-hook
   rules and guidance on scoping an optional query client inside `example/src/app/SessionGate.tsx`.
 - One services context at the root; session keys isolate accounts, late work, effects and local
   drafts.
@@ -29,7 +29,7 @@ and `example/src/app`, keep `example/src/main.tsx` rendering one root, and repla
 `example/test/smoke.mjs` with the new app's steps. The session layer (`SessionCoordinator`,
 `SessionGate`) owns resource lifetimes; use the included local workspace auth plugin when an app
 has no server sign-in. Replace or disable individual plugins rather than deleting the architecture.
-See [plugin composition](docs/plugins.md).
+See [plugin composition](docs/plugins.doc.jsonl).
 
 Where code goes:
 
@@ -76,7 +76,7 @@ From state to screen:
   every count, from both; never keep a second list of pending items or add two lengths. A
   reloaded list replaces the server records only, and each request ends on its own response or
   when the server record shows its result. Follow
-  [requests in flight and a reloaded list](docs/architecture.md#requests-in-flight-and-a-reloaded-list)
+  [requests in flight and a reloaded list](docs/architecture.doc.jsonl)
   and test each order of arrival in plain TypeScript before building the screen.
 - `useOwned` and `followAfterLoad` cover lifetime, not failure: give `followAfterLoad` an
   `onError` that stores the failure, and show it with `AsyncContent`.

@@ -7,13 +7,16 @@ const read = (file) => readFileSync(new URL(`../../${file}`, import.meta.url), '
 function documentedLayers(text, names) {
   const rows = new Map();
   for (const line of text.split('\n')) {
-    const cells = line.split('|').map((cell) => cell.trim());
-    if (cells.length !== 5 || !names.includes(cells[1])) continue;
-    const imports = cells[2] === 'everything' ? names : cells[2].split(', ');
+    if (!line) continue;
+    const record = JSON.parse(line);
+    if (record.type !== 'row' || record.cells.length !== 3) continue;
+    const [name, dependencies, allowed] = record.cells.map((cell) => cell.trim());
+    if (!names.includes(name)) continue;
+    const imports = dependencies === 'everything' ? names : dependencies.split(', ');
     // `react` (`a`, `b`) names a package, then the symbols the layer may take from it.
-    const packages = [...cells[3].replace(/\([^)]*\)/g, '').matchAll(/`([^`]+)`/g)];
-    const symbols = /\(([^)]*)\)/.exec(cells[3])?.[1] ?? '';
-    rows.set(cells[1], {
+    const packages = [...allowed.replace(/\([^)]*\)/g, '').matchAll(/`([^`]+)`/g)];
+    const symbols = /\(([^)]*)\)/.exec(allowed)?.[1] ?? '';
+    rows.set(name, {
       imports: [...imports].sort(),
       packages: packages.map((match) => match[1]).sort(),
       symbols: [...symbols.matchAll(/`(\w+)`/g)].map((match) => match[1]).sort(),
@@ -22,10 +25,10 @@ function documentedLayers(text, names) {
   return rows;
 }
 
-it('the import table in docs/architecture.md matches tool/architecture.json', () => {
+it('the import table in docs/architecture.doc.jsonl matches tool/architecture.json', () => {
   const { layers } = JSON.parse(read('tool/architecture.json'));
   const names = Object.keys(layers);
-  const rows = documentedLayers(read('docs/architecture.md'), names);
+  const rows = documentedLayers(read('docs/architecture.doc.jsonl'), names);
   expect([...rows.keys()].sort()).toEqual([...names].sort());
   for (const [name, layer] of Object.entries(layers)) {
     // The table says "hooks" for the hooks instead of naming each one.
